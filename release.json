@@ -151,6 +151,7 @@
     "assets/codec/model.safetensors.index.json": "2bf639e2c37c8502b1d0d92bf616b8108cb9975d42f587487a103682575b1d6d",
     "assets/codec/modeling_moss_audio_tokenizer.py": "b14af7c188944da5101adbd4aaa9c3617d66b83507f0efbd6eb416381a105930",
     "requirements.txt": "204b43d0aa3f23c07fc07e339ce81662f95cffc088f2ac84b979913038dd25b4",
-    "setup.py": "126ff246f98e7e2e2e11c3edb03e077aca00854bbacc60dcb43faa45a99978d9"
+    "setup.py": "126ff246f98e7e2e2e11c3edb03e077aca00854bbacc60dcb43faa45a99978d9",
+    "VieNeu-TTS/finetune/4promax/sync_github.py": "e8357d3ecced873eab6b750c404ca6317d61a5c9003360b69fb8a0528ba53f81"
   }
 }
