@@ -1,0 +1,10 @@
+{
+  "unique_audio_seconds": 1800,
+  "approved_audio_seconds": 1200,
+  "denoise_fraction": 0.5,
+  "planned_optimizer_steps": 200,
+  "queue_seconds": [0, 300],
+  "human_review_seconds": null,
+  "customer_response_seconds": null,
+  "rework_seconds": null
+}

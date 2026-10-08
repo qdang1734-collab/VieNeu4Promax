@@ -1,0 +1,8 @@
+{
+  "calibrated": false,
+  "benchmark_id": "EXAMPLE_ONLY_NOT_MEASURED",
+  "hardware": "replace with measured GPU, software versions and dataset sample",
+  "rtf": {"decode": [0.01, 0.02], "clean": [0.1, 0.2], "context_asr": [0.2, 0.4], "clip_asr": [0.2, 0.4], "qa": [0.05, 0.1], "encode": [0.1, 0.2]},
+  "seconds_per_optimizer_step": [1, 2],
+  "fixed_seconds": {"validation": [60, 120], "merge_eval_pack": [120, 240], "startup": [30, 60]}
+}
