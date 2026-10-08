@@ -1,0 +1,13 @@
+.venv/
+.credentials/
+__pycache__/
+*.pyc
+*.log
+hf_cache/
+4promax/evaluation/
+4promax/requests/
+4promax/data/
+4promax/data_versions/
+4promax/runs/*/checkpoints/
+release-assets/
+.env

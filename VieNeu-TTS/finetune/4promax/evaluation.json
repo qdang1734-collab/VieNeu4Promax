@@ -1,0 +1,8 @@
+[
+  {"id":"final_syllable","text":"Cánh cửa khẽ mở. Anh đứng im một lúc, rồi mỉm cười: cuối cùng, mình cũng đã trở về nhà.","focus":"âm cuối nhà, đứng im, tiếng thừa"},
+  {"id":"short_eos","text":"Vâng. Được. Tôi hiểu rồi. Cảm ơn bạn. Hẹn gặp lại nhé!","focus":"EOS, lặp âm tiết, tiếng thừa"},
+  {"id":"proper_names","text":"Rudeus Greyrat hẹn Sylphiette và Roxy Migurdia ở Ranoa. Nanahoshi hỏi: Ruijerd đã gặp Orsted chưa?","focus":"tên riêng và câu hỏi"},
+  {"id":"emotion_end","text":"Ôi, cuối cùng bạn cũng về rồi! Tôi đã chờ lâu lắm đấy... Thật sao? Tuyệt quá!","focus":"ngữ điệu cảm thán và ngân âm cuối theo ngữ cảnh"},
+  {"id":"numbers","text":"Buổi hẹn bắt đầu lúc tám giờ ba mươi sáng. Giá của sản phẩm là hai trăm năm mươi nghìn đồng.","focus":"con số, thiếu tiếng"},
+  {"id":"long_clauses","text":"Khi chuyến tàu cuối cùng rời ga, tôi vẫn đứng yên bên cửa sổ, nhìn những giọt mưa chạy dọc theo mặt kính và tự hỏi liệu người bạn cũ có nhận được lá thư mình gửi từ tuần trước hay chưa; rồi tiếng điện thoại vang lên, rất khẽ, nhưng đủ để kéo tôi trở lại với căn phòng đang sáng đèn. Tôi nhấc máy. Ở đầu dây bên kia, một giọng nói quen thuộc cất lên: tôi đã về đến nhà rồi, bạn đừng lo nhé.\n\nSáng hôm sau, trời trong hơn. Chúng tôi đi bộ qua con đường nhỏ cạnh bờ sông, kể lại những chuyện đã bỏ lỡ và đôi khi chỉ im lặng nghe tiếng lá xào xạc. Không ai cần nói thật nhanh, cũng không ai phải lấp đầy mọi khoảng nghỉ. Khi tới chiếc cầu cũ, người bạn dừng lại, mỉm cười và hỏi: chiều nay, chúng ta có thể ngồi ở đây thêm một lát được không?","focus":"thứ tự chunk, nối ý, lặp câu, tự nhiên khi đọc dài"}
+]

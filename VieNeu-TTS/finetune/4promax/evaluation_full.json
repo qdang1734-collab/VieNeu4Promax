@@ -1,0 +1,6 @@
+[
+  {"id":"ua_tone_regression","text":"Ủa? Ủa… chuyện gì vừa xảy ra vậy? Tôi đã trở về nhà, và có rất nhiều điều muốn kể với bạn.","focus":"lỗi người nghe báo: tiếng ủa thứ hai thành ùa; giữ thanh hỏi và lời lặp hợp lệ"},
+  {"id":"ua_question","text":"Ủa? Ủa, sao lại thế này? Tôi cứ tưởng bạn đã về rồi!","focus":"hai tiếng ủa rõ, không vội, ngữ điệu câu hỏi"},
+  {"id":"ua_pause","text":"Ủa... ủa? Bạn vừa nói gì cơ? Khoan đã, để tôi nghĩ một chút nhé.","focus":"khoảng nghỉ cảm xúc, không nuốt âm cuối"},
+  {"id":"soft_emotion","text":"Ôi, thật sao? Tôi vui quá! Cuối cùng chúng ta cũng gặp lại nhau rồi...","focus":"âm cuối rõ và ngân nhẹ theo ngữ cảnh, không kéo âm nhân tạo"}
+]

@@ -1,0 +1,4 @@
+VieNeu-TTS: https://github.com/pnnbao97/VieNeu-TTS
+Source snapshot includes local 4Promax changes. Apache-2.0; original authors retain copyright.
+MOSS codec: OpenMOSS-Team/MOSS-Audio-Tokenizer-Nano, revision 6aa02b01e445cc585582cf0ba480bc3ea6c8dd68
+Codec Python sources retain their upstream Apache-2.0 notices.
