@@ -1,6 +1,6 @@
 {
-  "run": "continue-v1-r32-acoustic",
-  "model": "4promax/runs/continue-v1-r32-acoustic/merged",
+  "run": "repair-v3-r32-acoustic",
+  "model": "4promax/runs/repair-v3-r32-acoustic/merged",
   "supervised": true,
   "human_ab_passed": false,
   "review_mode": "automatic_approximate",
@@ -162,6 +162,15 @@
     "VieNeu-TTS/finetune/4promax/distribution/requirements.txt": "204b43d0aa3f23c07fc07e339ce81662f95cffc088f2ac84b979913038dd25b4",
     "VieNeu-TTS/finetune/4promax/distribution/setup.py": "126ff246f98e7e2e2e11c3edb03e077aca00854bbacc60dcb43faa45a99978d9",
     "VieNeu-TTS/finetune/4promax/distribution/TOM_TAT_VIENEU4PROMAX.txt": "29980a96857606b26a24dea85975117177cd7c6a178d1d29a833751a6ba11bf8",
-    "TOM_TAT_VIENEU4PROMAX.txt": "29980a96857606b26a24dea85975117177cd7c6a178d1d29a833751a6ba11bf8"
+    "TOM_TAT_VIENEU4PROMAX.txt": "29980a96857606b26a24dea85975117177cd7c6a178d1d29a833751a6ba11bf8",
+    "4promax/runs/repair-v3-r32-acoustic/merged/config.json": "eee8e032cb936a60312f594a8156c086173a9c0255a545bd11a448f22a7c77ae",
+    "4promax/runs/repair-v3-r32-acoustic/merged/denoiser.onnx": "b7621953291cfe05e695a9c0ff4255aa2f93239fc17c26627e18b7b6b8f72f0b",
+    "4promax/runs/repair-v3-r32-acoustic/merged/speaker_encoder.onnx": "a6ac6a63997761ae2997373e2ee1c47040854b4b759ea41ec48e4e42df0f4d73",
+    "4promax/runs/repair-v3-r32-acoustic/merged/update/config.json": "f9d03ac62ee2a5f6a02d4728864bd5f79c359bb5e0920b23b1d8ade5826aed3b",
+    "4promax/runs/repair-v3-r32-acoustic/merged/update/model.safetensors": "5a6021294757b01e9bbd993a5f8c85834fb141754ace87d24e5ec8f0356f5835",
+    "4promax/runs/repair-v3-r32-acoustic/merged/update/tokenizer.json": "6cc6bcbe380b8c37bd9f2514e37c5dfa3e00e122c6e3125dae5c4afe48e39158",
+    "4promax/runs/repair-v3-r32-acoustic/merged/update/tokenizer_config.json": "eeadaf357ecd595206555eeec43f4686989429b36b34a99d4c622b302856b857",
+    "4promax/runs/repair-v3-r32-acoustic/merged/voices_v3_turbo.json": "b5e78ce9dcb7cb93e57e7549a68a7d983b13467389547f41e6772fe125ebd0fd",
+    "4promax/runs/repair-v3-r32-acoustic/package.json": "b9c07e3672e8a1e30e0511e816a5733b65283cae7c9186696c1b46351261fc0a"
   }
 }

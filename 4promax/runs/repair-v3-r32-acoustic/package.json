@@ -1,0 +1,7 @@
+{
+  "supervised": true,
+  "inference_verified": true,
+  "review_mode": "automatic_approximate",
+  "data_version": "repair-v3-train",
+  "best_step": 500
+}
