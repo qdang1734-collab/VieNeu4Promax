@@ -1,0 +1,369 @@
+TOM TAT CHI TIET DU AN VIENEU 4PROMAX
+Cập nhật: 08/10/2026, 14:16 UTC, tương đương 21:16 giờ Việt Nam.
+Đây là ảnh chụp trạng thái tại thời điểm ghi, không phải bảng tiến độ trực tiếp.
+
+======================================================================
+1. MỤC TIÊU VÀ NHỮNG ĐIỀU PHẢI GIỮ NGUYÊN
+======================================================================
+
+VieNeu 4Promax là model fine-tune có giám sát dành riêng cho một người nói.
+Model học từ audio và transcript, không chỉ tạo speaker embedding hoặc
+chỉnh hậu xử lý rồi gọi là huấn luyện.
+
+Mục tiêu chất lượng:
+- Giống chất giọng và phong cách người nói hơn.
+- Đọc dài rõ, tự nhiên, ít đổi tông cao/thấp giữa các đoạn.
+- Giảm cụt âm cuối, lặp âm tiết/câu và tiếng thừa đầu/cuối.
+- Nối câu mượt hơn, nghỉ theo dấu câu và ý nghĩa.
+- Học cảm xúc và ngân cuối âm khi phù hợp, như "ủa, ủa", bất ngờ,
+  cảm thán hoặc nói ngập ngừng. Không kéo dài mọi âm cuối một cách máy móc.
+
+Bản cũ được giữ riêng:
+- Model: /workspace/voice-project/model
+- Adapter: /workspace/voice-project/training/full/best_adapter
+- UI: /workspace/voice-project/web_ui.py
+- Supervisor: voice-ui, cổng 18080, vẫn RUNNING.
+
+Repo VieNeu gốc vẫn giữ các thay đổi chưa commit của người dùng:
+- finetune/train_lora.py
+- src/vieneu_utils/core_utils.py
+- src/vieneu_utils/core_utils.py.bak-edgefade
+Không reset, xóa hoặc ghi đè các thay đổi này. Repo xuất bản GitHub là
+checkout riêng, không đổi origin của repo gốc.
+
+======================================================================
+2. DỮ LIỆU GỐC VÀ CÁCH KIỂM ĐỊNH
+======================================================================
+
+Hai bản thu dài đều được chủ dự án xác nhận thuộc cùng một người nói.
+Thời lượng thường gọi là 3 giờ và 5 giờ; tổng đo được khoảng 8,69 giờ.
+Dataset ban đầu có 6.007 clip, khoảng 8,24 giờ audio đã chia clip.
+Parquet cũ có khoảng 5.519 hàng, cùng heldout/rejected riêng.
+
+Quy tắc dữ liệu:
+- Clip phải dài 1-20 giây và có ranh giới câu/ý tự nhiên.
+- Không cắt máy móc giữa âm tiết hoặc giữa lời đang nói.
+- Transcript phải khớp audio. ASR không phải ground truth.
+- Kiểm tra tên riêng, dấu câu, phần bị cắt và nội dung bất đồng.
+- Kiểm tra độ sạch, clipping, im lặng đầu/cuối và speaker embedding.
+- Similarity thấp là tín hiệu điều tra/nghe lại, không tự kết luận khác người.
+- Tách train/validation/held-out theo khối nguồn có vùng bảo vệ 20 giây,
+  tránh đưa các đoạn kề nhau của cùng lời thoại sang các tập khác nhau.
+
+Theo yêu cầu sau đó của người dùng, đã cho phép sửa transcript tương đối
+và train trên phần vượt sàng lọc tự động. Tên nhân vật thuộc "Thất nghiệp
+chuyển sinh" được dùng làm ngữ cảnh sửa tên, không tự bịa lời thoại.
+Các transcript này vẫn được đánh dấu automatic_approximate, chưa phải
+toàn bộ transcript đã có người nghe xác nhận.
+
+Parser metadata dùng dấu | đã được xử lý để giữ toàn bộ phần transcript
+sau dấu phân cách đầu tiên, không làm mất nội dung có ký tự |.
+
+======================================================================
+3. CÁC GIAI ĐOẠN ĐÃ HOÀN THÀNH
+======================================================================
+
+3.1. Kiểm tra kiến trúc và GPU
+
+GPU: RTX 4060 Ti, 16 GB VRAM.
+Model nền: VieNeu-TTS-v3-Turbo, khoảng 124 triệu tham số.
+Revision nền cố định:
+61b85e3d937fbbacb387714180e8182823512523
+
+Fine-tune LoRA rank 32, target all, gồm các linear phù hợp của backbone
+và phần acoustic, khoảng 6,81 triệu tham số LoRA. Không chỉ train embedding.
+Rank cao hơn giúp tăng năng lực thích nghi nhưng tăng VRAM và nguy cơ
+overfit; chưa có bằng chứng rằng tăng rank nữa sẽ tự giải quyết phát âm.
+MOSS là codec mã hóa/giải mã audio, không phải model TTS thay thế VieNeu.
+
+3.2. Bản thử nhỏ: auto-v1-r32-acoustic
+
+- Dataset 232 clip, khoảng 20,92 phút.
+- Train 120 steps.
+- Validation loss khoảng 5,1947 xuống 4,7539.
+- Đã merge và kiểm tra inference thật.
+- Đây là bản pilot riêng, không phải bản hiện đang dùng.
+
+3.3. Sửa transcript theo ngữ cảnh dài
+
+- Đã xử lý 53 khối ASR khoảng 10 phút/khối để có ngữ cảnh bản thu dài.
+- full-v4 thu được 1.227 clip, khoảng 3,27 giờ.
+- Sau phục hồi full-v6 đạt 1.947 clip, khoảng 4,2009 giờ.
+- Chưa đạt cổng full-corpus tối thiểu 6 giờ và độ phủ mỗi nguồn yêu cầu.
+- Vì vậy chưa tuyên bố đã train đủ cả hai bản thu hoặc đủ tám giờ.
+
+3.4. Bản trung gian 4,2 giờ: interim-v6-r32-acoustic
+
+Người dùng đồng ý vừa train phần đạt sàng lọc, vừa sửa phần còn lại.
+
+- Tổng 1.947 clip.
+- Train: 1.612 clip; validation: 186; held-out: 149.
+- LoRA rank 32, learning rate 0,00003, batch 1, tích lũy gradient 8.
+- 848 optimizer steps, cấu hình khoảng 4 lượt qua tập train có replay cảm xúc.
+- Validation baseline khoảng 5,3661; best khoảng 4,5772 tại step 848.
+- Đã lưu adapter/checkpoint riêng, merge, kiểm tra inference và tạo A/B.
+- Bản này giữ lại, không bị xóa khi có bản train nối.
+
+3.5. Sàng lọc song song 2.978 mục
+
+Đã hoàn tất toàn bộ 2.978 mục, nhưng không phải tất cả đều đủ chuẩn để train:
+- 121 mục đồng thuận ASR/ngữ cảnh, là ứng viên xem xét thêm.
+- 2.401 mục cần nghe/sửa hoặc còn bất đồng.
+- 456 mục bị loại khỏi khoảng xét vì quy tắc khoảng nguồn/split/khác.
+
+Sau kiểm tra thêm chất lượng, speaker, trùng lặp, overlap và split cố định,
+có 99 clip mới được đưa vào TRAIN, khoảng 0,1497 giờ, tức gần 9 phút.
+Không đưa nguyên 2.978 mục chưa kiểm định vào model.
+
+3.6. Bản train nối: continue-v1-r32-acoustic
+
+ĐÂY LÀ MODEL HIỆN HÀNH TRÊN UI VÀ GITHUB.
+
+- Giữ 1.947 clip của snapshot trước, thêm 99 clip TRAIN mới.
+- Tổng 2.046 clip, khoảng 4,3505 giờ cho toàn snapshot.
+- Khởi tạo LoRA từ best adapter interim-v6 tại step 848.
+- Giữ nguyên speaker anchor, validation và held-out của bản trước.
+- Optimizer/scheduler mới cho đợt dữ liệu mới; không reset trọng số LoRA.
+- Learning rate 0,00001, rank 32, 450 optimizer steps, khoảng 2 lượt.
+- Best validation loss: 4,562651, tại step 450.
+- Accuracy codebook 0: khoảng 25,52%; không phải độ chính xác phát âm 25,52%.
+- Đã merge và kiểm tra sinh WAV thật; đã tạo bộ nghe A/B.
+- Trạng thái: ready_for_listening; đánh giá nghe tổng thể vẫn còn pending.
+
+Loss 4,5 không tự chứng minh model tốt hoặc dở. Chỉ nên so sánh cùng
+định nghĩa loss và cùng validation. Mức cải thiện nhỏ từ 4,5772 sang
+4,5627 không bảo đảm người nghe sẽ thấy cải thiện tương ứng.
+
+Train nối có kế thừa giá trị của adapter cha. Các pilot khác không tự
+được cộng dồn vào model. Cần phân biệt warm-start adapter với resume
+nguyên optimizer/checkpoint của cùng một lần chạy.
+
+======================================================================
+4. INFERENCE, UI VÀ PHẢN HỒI CỦA NGƯỜI DÙNG
+======================================================================
+
+UI 4Promax chạy riêng: voice-4promax-ui, cổng 18081, tiếng Việt.
+UI cũ voice-ui vẫn ở cổng 18080.
+
+UI 4Promax có đọc văn bản, WAV tải xuống, A/B và hàng đợi nghe/sửa.
+Mỗi cặp A/B có lưu danh tính model; A/B được đảo vị trí, không mặc định
+A luôn là cũ hoặc B luôn là mới.
+
+Phản hồi đã ghi nhận:
+- Giọng và giọng điệu khá giống; người dùng ước lượng khoảng 80%.
+- Một số phát âm còn chưa rõ, nhất là từ/cảm thán khó.
+- Một cặp "ủa, ủa" cụ thể: A là model cũ, B là bản interim; người dùng
+  nghe A đúng hơn, B có tiếng thứ hai thành "ùa".
+- "Mather/Mathers" còn lệch kiểu "ma đớt" so với phát âm người dùng muốn.
+- Muốn tiếng bất ngờ, cảm thán và nói ngập ngừng có ngân tự nhiên hơn.
+
+Đã triển khai:
+- Chia văn bản dài theo câu/ý, giữ thứ tự và dấu câu.
+- Dùng speaker anchor cố định suốt tài liệu; seed chunk mặc định nhất quán.
+- Chỉ làm mềm mép đã yên, không chồng lên âm đang nói hoặc kéo giãn âm cuối.
+- Cảnh báo hụt/lặp/im lặng/tiếng thừa; ASR là tín hiệu nghe lại, không trọng tài.
+- Cảnh báo thay đổi pitch giữa đoạn; chưa ép pitch hoặc chứng minh hết đổi tông.
+- Với cảm thán lặp có chủ đích, giảm tác động repetition penalty để tránh
+  sampling cố triệt tiêu tiếng "ủa" thứ hai. Đây là chỉnh inference,
+  không phải một đợt huấn luyện mới hay bằng chứng đã sửa hết lỗi phát âm.
+- Có thử hồi quy "ủa" và lưu cấu hình/output để nghe so sánh.
+- Nâng giới hạn nhập lên 50.000 ký tự; kiểm tra văn bản trước khi sinh.
+  Trường hợp 18.270 ký tự đã kiểm tra chia thành 131 chunk giữ nội dung,
+  nhưng không tuyên bố đã sinh/kiểm nghe hết 131 chunk trong bài kiểm đó.
+
+Chưa hoàn thành:
+- Chưa có đánh giá nghe xác nhận toàn bộ ưu/nhược của continue-v1.
+- Chưa có tập cảm xúc/nói lắp đủ dày đã nghe duyệt.
+- Chưa bảo đảm "eeeee Eris" hoặc "Aaaa" luôn phát âm/ngân đúng.
+- Chưa có sửa phát âm tiếng Anh tổng quát dựa trên dữ liệu đủ tin cậy.
+
+======================================================================
+5. VIỆC ĐANG CHẠY NGAY BÂY GIỜ
+======================================================================
+
+Worker: voice-4promax-repair-remaining, RUNNING.
+Phiên dữ liệu sửa: repair-v3.
+
+Tại 14:16:12 UTC:
+- Đã xử lý 807 / 2.034 mục có khoảng audio chưa train phù hợp để xét.
+- Phục hồi 70 clip ứng viên, tổng khoảng 0,05163 giờ, tức 3,10 phút.
+- Đây là ứng viên đã qua vòng sửa/sàng lọc, chưa phải 70 clip chắc chắn
+  được đưa vào train. Còn bước kiểm định cuối và đóng snapshot.
+- Snapshot đang phục vụ model hiện hành không thay đổi.
+- Chưa bắt đầu đợt train repair-v3 ở thời điểm viết file.
+
+Worker đang làm:
+1. Trừ các khoảng đã train, giữ đúng TRAIN và vùng bảo vệ split.
+2. Ưu tiên lời ngắn và cảm thán; đọc thêm ngữ cảnh quanh khoảng nguồn.
+3. ASR có timestamp, tìm ranh giới tự nhiên thay vì cắt đều thời gian.
+4. Cắt clip ngắn 1-10 giây trong đợt sửa này, vẫn trong giới hạn cứng 1-20.
+5. ASR lại clip và so với lời từ ngữ cảnh.
+6. Kiểm tra mức tín hiệu, clipping, im lặng mép và speaker outlier.
+7. Kiểm tra trùng/overlap, lưu hash nguồn/audio và cache để tiếp tục an toàn.
+8. Đưa phần chưa đủ tin cậy vào hàng đợi cần người nghe, không ép vào train.
+
+2.034 là số mục còn khoảng chưa train đủ điều kiện xét, không phải toàn
+bộ 2.401 mục cần nghe đều đã biến thành clip hợp lệ. Một mục có thể phục
+hồi nhiều clip hoặc không phục hồi được clip nào.
+
+======================================================================
+6. VIỆC TỰ ĐỘNG SẼ LÀM SAU KHI WORKER SỬA XONG
+======================================================================
+
+Chuỗi đang cấu hình trong repair_service.sh:
+
+1. Hoàn tất repair_remaining.py và ghi manifest/checksum cuối.
+2. build_continuation.py kiểm định lại toàn bộ ứng viên.
+3. Nếu có ít nhất 20 clip TRAIN mới vượt tất cả cổng, tạo snapshot
+   data_versions/repair-v3-train, giữ nguyên validation/held-out.
+4. Encode codec hoặc tái sử dụng mã cũ chỉ khi hash và nội dung khớp.
+5. Train run mới repair-v3-r32-acoustic, khởi tạo từ best adapter
+   continue-v1-r32-acoustic, learning rate thấp, khoảng 2 lượt.
+6. Theo dõi train/validation loss, codebook, checkpoint và overfit.
+7. Chọn best theo validation. Không phát hành adapter step-zero.
+8. Merge vào thư mục run mới, sinh WAV thật để kiểm tra.
+9. Chạy held-out và tạo bộ A/B, chuyển sang trạng thái chờ người nghe.
+10. Đồng bộ model hoàn tất sang GitHub bằng Git LFS nếu checkout đã cấu hình.
+
+Nếu thiếu dữ liệu, lỗi kiểm định hoặc không có checkpoint trained hợp lệ,
+worker dừng trước bước không an toàn. Không có cam kết tự đạt đủ tám giờ.
+Nếu mạng/quyền GitHub lỗi, model hoàn tất vẫn dùng được tại server,
+github_sync_status.json ghi thất bại để retry; không coi đó là train thất bại.
+
+Validation/held-out cũ được giữ để so sánh công bằng. Tuy nhiên đã được
+xem nhiều lần qua các phiên, không nên gọi là một bộ kiểm thử độc lập mới.
+
+======================================================================
+7. GITHUB VÀ GÓI CHẠY TRÊN MÁY KHÁC
+======================================================================
+
+Repo riêng đã push thành công:
+https://github.com/qdang1734-collab/VieNeu4Promax
+
+Model/codec đã upload qua Git LFS: khoảng 407 MB, 4 binary lớn.
+Model đóng gói là continue-v1-r32-acoustic, không phải bản repair-v3 chưa train.
+Repo không chứa audio thu âm cá nhân, dataset transcript, khóa bí mật,
+log cá nhân hoặc checkpoint đang train.
+
+Mã có:
+- setup.py: tạo môi trường riêng, cài thư viện, kiểm tra GPU và mở UI.
+- app.py: UI tiếng Việt inference độc lập.
+- release.json: model hiện hành và SHA-256 của các file phát hành.
+- Model merged, speaker anchor cố định và codec local.
+- Mã pipeline train/merge/review và công cụ export/sync.
+
+Các kiểm tra đã chạy:
+- 32 kiểm thử hợp đồng của pipeline: PASS.
+- Kiểm tra cú pháp các file mới/chỉnh: PASS.
+- Sinh WAV thật từ model ở thư mục portable mới: PASS.
+- UI portable HTTP: 200; UI kiểm thử tạm đã được đóng sau kiểm tra.
+- Clone thật từ GitHub, tải lại model LFS, kiểm tra checksum: PASS.
+- Chưa kiểm thử cài mới toàn bộ dependency trên một máy trắng.
+- Chưa kiểm thử thực tế Windows hoặc mọi GPU khác.
+
+Cách tải trên máy khác, sau khi có Git/Git LFS và quyền repo private:
+
+git lfs install
+git clone git@github.com:qdang1734-collab/VieNeu4Promax.git
+
+Trong thư mục VieNeu4Promax, chạy một lệnh setup/khởi động:
+
+python setup.py
+
+Windows có thể dùng: py -3.12 setup.py
+UI: http://localhost:7860
+Đổi cổng: python setup.py --port 7861
+Chỉ kiểm tra file: python setup.py --check
+Chỉ cài: python setup.py --install-only
+
+Giới hạn máy:
+- Python 3.12, Linux x64 hoặc Windows x64.
+- NVIDIA GPU và driver phù hợp với PyTorch CUDA 12.8.
+- Internet lần cài đầu; khoảng 12 GB trống được khuyến nghị.
+- Chưa hỗ trợ bản đóng gói CPU-only/macOS; không hứa mọi máy đều chạy.
+- Installer không tự cài Python, Git, driver GPU hoặc tự cấp quyền GitHub.
+- Không tự train và không upload từ máy người dùng.
+- GitHub Download ZIP có thể chứa LFS pointer, không phải model thật.
+
+Khóa deploy server được cấp riêng cho repo. Chỉ public key gửi GitHub;
+private key nằm ngoài checkout và không đưa lên Git.
+
+Yêu cầu đồng bộ tiếp theo đã lưu trong AGENTS.md của project:
+- Mã sửa xong và kiểm thử phải đồng bộ ngay bằng sync_github.py.
+- Không dùng git add . trên workspace dữ liệu, không force-push.
+- Model mới chỉ đồng bộ khi train/merge/inference đã hoàn tất.
+- Các phiên model cũ giữ riêng để so sánh và rollback.
+
+======================================================================
+8. THEO DÕI TRỰC TIẾP VÀ CÁC ĐƯỜNG DẪN QUAN TRỌNG
+======================================================================
+
+Log đợt đang sửa và chuẩn bị train nối:
+tail -f /workspace/voice-project/4promax/repair-v3-workflow.log
+
+Tiến độ sửa dữ liệu:
+cat /workspace/voice-project/4promax/remaining_repair_status.json
+
+Trạng thái pipeline model:
+cat /workspace/voice-project/4promax/pipeline_status.json
+
+Model hiện hành:
+cat /workspace/voice-project/4promax/active_model.json
+
+Dịch vụ:
+supervisorctl status voice-ui voice-4promax-ui voice-4promax-repair-remaining
+
+Các thư mục:
+- Mã: /workspace/voice-project/VieNeu-TTS/finetune/4promax
+- Artifacts riêng: /workspace/voice-project/4promax
+- Runs/model: /workspace/voice-project/4promax/runs
+- Snapshot: /workspace/voice-project/4promax/data_versions
+- A/B/output: /workspace/voice-project/4promax/evaluation
+- Checkout GitHub: /workspace/voice-project/4promax/github/VieNeu4Promax
+- Báo cáo trước: /workspace/voice-project/4promax/REPORT.md
+
+Nếu không mở được UI từ máy cá nhân: kiểm tra SSH forwarding. Port 18081
+trên server là localhost riêng, không tự tương đương localhost máy bạn.
+UI portable trên máy mới dùng cổng 7860, không cần server cũ.
+
+======================================================================
+9. ROLLBACK VÀ RỦI RO CÒN LẠI
+======================================================================
+
+Rollback đơn giản nhất: dùng UI/model cũ ở cổng 18080. Nó không bị thay
+bởi đợt 4Promax. Các adapter/model interim-v6 và continue-v1 cũng còn riêng.
+Muốn dùng lại một run 4Promax, kiểm tra package/inference của run đó trước
+khi đổi active_model; không lấy checkpoint chưa merge làm model phục vụ.
+
+Dừng riêng worker mới nếu cần:
+supervisorctl stop voice-4promax-repair-remaining
+Không dừng caddy, portal, tunnel manager hoặc voice-ui cũ.
+
+Rủi ro dữ liệu còn lớn hơn việc chỉ tăng số bước train:
+- ASR có thể đồng thuận nhưng vẫn sai, nhất là tên riêng hoặc cảm thán.
+- Các clip chưa rõ cần người nghe để sửa đúng và quyết định có dùng hay không.
+- Train thêm dữ liệu sai có thể làm phát âm kém hơn hoặc học lặp/cụt.
+- Đổi tông và ngân cảm xúc cần kiểm nghe, không suy ra chỉ từ loss.
+- Không tự tạo transcript "Aaaa/eeee" khi audio chưa xác nhận.
+
+Lưu trữ server hiện khoảng 107 GB, dùng 34 GB, còn 74 GB.
+Instance không có bảo đảm volume bền vững khi recycle/destroy.
+GitHub đã bảo toàn gói mã/model dùng inference, nhưng CHƯA phải backup
+toàn bộ bản thu, dataset, checkpoint optimizer và quyết định nghe duyệt.
+Cần kế hoạch backup riêng, private, cho dữ liệu gốc nếu muốn khôi phục train.
+
+======================================================================
+10. VIỆC CẦN NGƯỜI DÙNG THAM GIA
+======================================================================
+
+- Nghe A/B bản continue-v1 với bản cũ trên cùng câu/cấu hình.
+- Ghi lỗi cụ thể: câu gốc, từ sai, âm cuối hụt, lặp, tiếng thừa hoặc đổi tông.
+- Nghe duyệt nhóm cảm thán/nói ngập ngừng và những clip ASR bất đồng.
+- Test bản GitHub trên máy thứ hai để kiểm chứng setup sạch và driver.
+- Quyết định nơi backup riêng cho bản thu/dataset; không đưa chúng vào Git
+  chỉ vì muốn đồng bộ mã và model.
+
+KẾT LUẬN NGẮN:
+Model continue-v1 đã train/merge/chạy được và đã lên GitHub.
+Worker đang sửa phần chưa train; repair-v3 chưa train tại thời điểm ghi.
+Đợt kế tiếp sẽ train nối trên clip vượt kiểm định, giữ nguyên hệ thống cũ.

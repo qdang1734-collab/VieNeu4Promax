@@ -152,14 +152,16 @@
     "assets/codec/modeling_moss_audio_tokenizer.py": "b14af7c188944da5101adbd4aaa9c3617d66b83507f0efbd6eb416381a105930",
     "requirements.txt": "204b43d0aa3f23c07fc07e339ce81662f95cffc088f2ac84b979913038dd25b4",
     "setup.py": "126ff246f98e7e2e2e11c3edb03e077aca00854bbacc60dcb43faa45a99978d9",
-    "VieNeu-TTS/finetune/4promax/sync_github.py": "bc28cd87956ec25bde6c8991dd2e132dae464a1b829cb0e94d69f499a1ed400d",
+    "VieNeu-TTS/finetune/4promax/sync_github.py": "e42930543240e580067ce658282d595575c27b4bd13209ecd8e0850bc4f415fd",
     "VieNeu-TTS/finetune/4promax/distribution/.gitattributes": "4ceac1c091b4d671ad6c2c7f630f0d5224345bde2b07848481b17053acb32020",
     "VieNeu-TTS/finetune/4promax/distribution/.gitignore": "0cb91d0805e777ad041815cc0996f6a4c4be050901d5fdaf1545de6ed48b04c7",
     "VieNeu-TTS/finetune/4promax/distribution/README.md": "a85539d70749317466920f74f623e96d078d69e9d9fa1fde665d8d0e817602dd",
     "VieNeu-TTS/finetune/4promax/distribution/app.py": "d7090c5f51fb49a1bcf0f9d53f7c3fb502971a1657620a1e91a2b90e17029b6c",
-    "VieNeu-TTS/finetune/4promax/distribution/export_release.py": "74e1ed106db2be81cee45790d52aada7016ddea663fcc0423fa2e8ec27e8ef34",
+    "VieNeu-TTS/finetune/4promax/distribution/export_release.py": "628536c825d1057f95c208ed76cad28b451321eac79fb1b708e5dd75621da2c8",
     "VieNeu-TTS/finetune/4promax/distribution/github_known_hosts": "6233fddbb0a29afc8c4e8c699733c1a188c3a41f2fb63a2640653dc4aea624ce",
     "VieNeu-TTS/finetune/4promax/distribution/requirements.txt": "204b43d0aa3f23c07fc07e339ce81662f95cffc088f2ac84b979913038dd25b4",
-    "VieNeu-TTS/finetune/4promax/distribution/setup.py": "126ff246f98e7e2e2e11c3edb03e077aca00854bbacc60dcb43faa45a99978d9"
+    "VieNeu-TTS/finetune/4promax/distribution/setup.py": "126ff246f98e7e2e2e11c3edb03e077aca00854bbacc60dcb43faa45a99978d9",
+    "VieNeu-TTS/finetune/4promax/distribution/TOM_TAT_VIENEU4PROMAX.txt": "29980a96857606b26a24dea85975117177cd7c6a178d1d29a833751a6ba11bf8",
+    "TOM_TAT_VIENEU4PROMAX.txt": "29980a96857606b26a24dea85975117177cd7c6a178d1d29a833751a6ba11bf8"
   }
 }

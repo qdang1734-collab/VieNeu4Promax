@@ -10,7 +10,8 @@ from common import HOME, REPO, digest, write_json
 
 CHECKOUT = HOME / "github/VieNeu4Promax"
 REMOTE = "git@github.com:qdang1734-collab/VieNeu4Promax.git"
-TEMPLATES = ("setup.py", "app.py", "README.md", "requirements.txt", ".gitignore", ".gitattributes")
+TEMPLATES = ("setup.py", "app.py", "README.md", "requirements.txt", ".gitignore", ".gitattributes",
+             "TOM_TAT_VIENEU4PROMAX.txt")
 
 
 def git(*args, capture=False):

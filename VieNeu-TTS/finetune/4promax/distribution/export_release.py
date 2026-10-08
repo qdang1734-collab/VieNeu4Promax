@@ -29,7 +29,8 @@ def export(destination):
         raise ValueError("Model differs from verified merged checkpoint")
     destination.mkdir(parents=True)
     templates = Path(__file__).resolve().parent
-    for name in ("setup.py", "app.py", "requirements.txt", "README.md", ".gitignore", ".gitattributes"):
+    for name in ("setup.py", "app.py", "requirements.txt", "README.md", ".gitignore", ".gitattributes",
+                 "TOM_TAT_VIENEU4PROMAX.txt"):
         shutil.copy2(templates / name, destination / name)
     out_repo = destination / "VieNeu-TTS"
     out_repo.mkdir()
