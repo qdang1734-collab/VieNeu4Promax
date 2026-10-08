@@ -19,7 +19,7 @@
     "4promax/runs/continue-v1-r32-acoustic/merged/voices_v3_turbo.json": "b5e78ce9dcb7cb93e57e7549a68a7d983b13467389547f41e6772fe125ebd0fd",
     "4promax/runs/continue-v1-r32-acoustic/package.json": "7b3ffe567f066a6d98d2e33d3d44f19fafab57a85c804fdd8d636158b8b2f938",
     "NOTICE": "c8a9327b9ee839d4c87c18988f45cf9191e5034367cf8a403f284bfb4ed37c53",
-    "README.md": "a88a2d18c968b9358d67d87b888796c427376ba1eabffa63f5b99cf384f37ee5",
+    "README.md": "a85539d70749317466920f74f623e96d078d69e9d9fa1fde665d8d0e817602dd",
     "VieNeu-TTS/LICENSE": "c71d239df91726fc519c6eb72d318ec65820627232b2f796219e87dcf35d0ab4",
     "VieNeu-TTS/finetune/4promax/README.md": "a678698fcfaf8b9bd67ce3d977118b42f4ce2c1e6f7124cb8072a5145b950563",
     "VieNeu-TTS/finetune/4promax/audit.py": "bc724d71caef2c1b9a516789057548ca9a60b6986d4a91adeb3ed707274a4a2a",
@@ -69,7 +69,7 @@
     "VieNeu-TTS/finetune/4promax/voice-4promax-screening.conf": "4ab45c74708de9ef6ac6af2fb29728a4e332a610c339e2f695d30495d583f23e",
     "VieNeu-TTS/finetune/4promax/voice-4promax-train.conf": "750d927f9658717fb23dd5d9451b5be82cca95caecb8fe26ad670be461f236c5",
     "VieNeu-TTS/finetune/4promax/voice-4promax-ui.conf": "56d2b4c7319c52343ad9154a4e4467d7868bd6ffd73a1f66341b0ce9a436bb26",
-    "VieNeu-TTS/finetune/4promax/workflow.py": "399fa01f290abd1dc34fe35746415227c816450d77ce4ef2e206c0868d9ed0b8",
+    "VieNeu-TTS/finetune/4promax/workflow.py": "7eaa8f80ad79e0b8ba5396263c12107ebbc623d23659c138a5836d124c9bd2bf",
     "VieNeu-TTS/finetune/README.md": "15204672dda4cab72493747685110fed781ac6a573cc685ddb1a05993fdab25f",
     "VieNeu-TTS/finetune/make_voice.py": "980ddf2f18b50491dac93c0bfac1f3e15cc96844cbd989339b470b4331711cb5",
     "VieNeu-TTS/finetune/merge_lora.py": "8bfd4b74aa5d4f31792ed1ecc0bfd8396b492078bccc5f643a62005c6f4b5790",
@@ -152,6 +152,14 @@
     "assets/codec/modeling_moss_audio_tokenizer.py": "b14af7c188944da5101adbd4aaa9c3617d66b83507f0efbd6eb416381a105930",
     "requirements.txt": "204b43d0aa3f23c07fc07e339ce81662f95cffc088f2ac84b979913038dd25b4",
     "setup.py": "126ff246f98e7e2e2e11c3edb03e077aca00854bbacc60dcb43faa45a99978d9",
-    "VieNeu-TTS/finetune/4promax/sync_github.py": "e8357d3ecced873eab6b750c404ca6317d61a5c9003360b69fb8a0528ba53f81"
+    "VieNeu-TTS/finetune/4promax/sync_github.py": "bc28cd87956ec25bde6c8991dd2e132dae464a1b829cb0e94d69f499a1ed400d",
+    "VieNeu-TTS/finetune/4promax/distribution/.gitattributes": "4ceac1c091b4d671ad6c2c7f630f0d5224345bde2b07848481b17053acb32020",
+    "VieNeu-TTS/finetune/4promax/distribution/.gitignore": "0cb91d0805e777ad041815cc0996f6a4c4be050901d5fdaf1545de6ed48b04c7",
+    "VieNeu-TTS/finetune/4promax/distribution/README.md": "a85539d70749317466920f74f623e96d078d69e9d9fa1fde665d8d0e817602dd",
+    "VieNeu-TTS/finetune/4promax/distribution/app.py": "d7090c5f51fb49a1bcf0f9d53f7c3fb502971a1657620a1e91a2b90e17029b6c",
+    "VieNeu-TTS/finetune/4promax/distribution/export_release.py": "74e1ed106db2be81cee45790d52aada7016ddea663fcc0423fa2e8ec27e8ef34",
+    "VieNeu-TTS/finetune/4promax/distribution/github_known_hosts": "6233fddbb0a29afc8c4e8c699733c1a188c3a41f2fb63a2640653dc4aea624ce",
+    "VieNeu-TTS/finetune/4promax/distribution/requirements.txt": "204b43d0aa3f23c07fc07e339ce81662f95cffc088f2ac84b979913038dd25b4",
+    "VieNeu-TTS/finetune/4promax/distribution/setup.py": "126ff246f98e7e2e2e11c3edb03e077aca00854bbacc60dcb43faa45a99978d9"
   }
 }

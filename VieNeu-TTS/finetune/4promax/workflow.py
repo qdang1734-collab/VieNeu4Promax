@@ -89,6 +89,14 @@ def main():
             write_json(run_dir/"ab_complete.json",{"generated":True,"human_listening_pending":True})
         stage("ready_for_listening",run=args.run,supervised_training_completed=True,
               human_listening_pending=True,transcript_accuracy="approximate")
+        if (HOME/"github/VieNeu4Promax/.git").is_dir():
+            try:
+                run("sync_github.py","--publish-model","--message",f"Publish completed supervised model {args.run}")
+                write_json(HOME/"github_sync_status.json",{"synced":True,"run":args.run})
+            except Exception as error:
+                # A network/auth failure must not mislabel a completed training run.
+                write_json(HOME/"github_sync_status.json",{"synced":False,"run":args.run,"error":str(error)})
+                print("Model ready locally; GitHub synchronization needs retry:",error,flush=True)
     except Exception as error:
         report_path=DATA/"correction_report.json"
         if (isinstance(error,subprocess.CalledProcessError)

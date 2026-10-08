@@ -22,6 +22,7 @@ def git(*args, capture=False):
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--message", required=True)
+    ap.add_argument("--publish-model", action="store_true")
     args = ap.parse_args()
     if git("remote", "get-url", "origin", capture=True) != REMOTE:
         raise ValueError("Wrong publication remote")
@@ -39,7 +40,7 @@ def main():
     for tree in ("src", "finetune"):
         for source in sorted((REPO / tree).rglob("*")):
             relative = source.relative_to(REPO)
-            if (not source.is_file() or any(p in ("__pycache__", "distribution") for p in relative.parts)
+            if (not source.is_file() or "__pycache__" in relative.parts
                     or source.suffix == ".pyc" or ".bak" in source.name):
                 continue
             paths.append((source, CHECKOUT / "VieNeu-TTS" / relative))
@@ -53,8 +54,43 @@ def main():
         target.parent.mkdir(parents=True, exist_ok=True)
         shutil.copy2(source, target)
         manifest["files"][target.relative_to(CHECKOUT).as_posix()] = digest(target)
+    model_paths = []
+    if args.publish_model:
+        active = json.loads((HOME / "active_model.json").read_text())
+        model = Path(active["model"]).resolve()
+        if model.parent.parent != (HOME / "runs").resolve() or model.name != "merged":
+            raise ValueError("Invalid active model location")
+        package = json.loads((model.parent / "package.json").read_text())
+        merged = json.loads((model.parent / "merge_state.json").read_text())
+        if not ((model.parent / "complete.json").is_file() and active.get("supervised")
+                and active.get("inference_smoke_passed") and package.get("inference_verified")
+                and package["best"]["step"] > 0):
+            raise ValueError("Do not publish an incomplete or unverified model")
+        if digest(model / "update/model.safetensors") != merged["model_sha256"]:
+            raise ValueError("Model differs from verified merged weights")
+        relative = Path("4promax/runs") / active["run"] / "merged"
+        target = CHECKOUT / relative
+        for source in sorted(model.rglob("*")):
+            if source.is_file():
+                output = target / source.relative_to(model)
+                if output.exists() and digest(output) != digest(source):
+                    raise ValueError("Never overwrite a published model run")
+                output.parent.mkdir(parents=True, exist_ok=True)
+                if not output.exists():
+                    shutil.copy2(source, output)
+                manifest["files"][output.relative_to(CHECKOUT).as_posix()] = digest(output)
+        provenance = target.parent / "package.json"
+        if not provenance.exists():
+            write_json(provenance, {"supervised": True, "inference_verified": True,
+                "review_mode": active["review_mode"], "data_version": active["data_version"],
+                "best_step": package["best"]["step"]})
+        manifest["files"][provenance.relative_to(CHECKOUT).as_posix()] = digest(provenance)
+        manifest.update({"model": relative.as_posix(), "run": active["run"],
+                         "review_mode": active["review_mode"],
+                         "human_ab_passed": active.get("human_ab_passed", False)})
+        model_paths = [str(relative.parent)]
     write_json(CHECKOUT / "release.json", manifest)
-    git("add", "VieNeu-TTS/src", "VieNeu-TTS/finetune", "release.json", *TEMPLATES)
+    git("add", "VieNeu-TTS/src", "VieNeu-TTS/finetune", "release.json", *TEMPLATES, *model_paths)
     changed = subprocess.run(["git", "-C", str(CHECKOUT), "diff", "--cached", "--quiet"])
     if changed.returncode == 1:
         git("commit", "-m", args.message)

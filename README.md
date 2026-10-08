@@ -66,3 +66,7 @@ không tuyên bố đã train đủ cả tám giờ hoặc đã vượt đánh g
 Chỉ đẩy các thay đổi đã kiểm tra và được chọn rõ ràng, không dùng `git add .`
 trên workspace chứa dữ liệu riêng. Không force-push. Model mới chỉ được
 phát hành sau khi training hoàn tất và inference kiểm tra thành công.
+Trên server gốc, workflow tự đồng bộ model hoàn tất vào checkout phát hành
+đã cấu hình. Nếu lỗi mạng/quyền, model vẫn dùng được tại server; xem
+`4promax/github_sync_status.json` và chạy lại bước đồng bộ. Installer trên
+máy người dùng không tự train hoặc tự upload.
