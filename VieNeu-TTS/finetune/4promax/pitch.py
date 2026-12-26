@@ -16,7 +16,7 @@ def pitch_summary(wav,sr):
     if np.count_nonzero(keep) < 8:
         return empty
     values=f0[keep]
-    return {"median_hz":float(np.median(values)),"p10_hz":float(np.quantile(values,.1)),
+    return {**contour(f0, voiced & np.isfinite(f0) & (probability>=.1)), "median_hz":float(np.median(values)),"p10_hz":float(np.quantile(values,.1)),
             "p90_hz":float(np.quantile(values,.9)),"voiced_fraction":float(np.mean(keep)),
             "estimated_only":True}
 
@@ -33,3 +33,47 @@ def mark_pitch_drift(chunks,threshold_semitones=3):
                 row["warnings"].append("pitch_median_shift_listen_not_identity_proof")
     return {"document_median_hz":reference,"warning_threshold_semitones":threshold_semitones,
             "advisory_only":True,"audio_pitch_modified":False}
+
+
+def contour(f0, keep):
+    """Compare consecutive voiced windows, without bridging long pauses."""
+    windows = []
+    for i in range(0, len(f0), 12):
+        values = f0[i:i+12][keep[i:i+12]]
+        if len(values) >= 5:
+            windows.append((i, float(np.median(values))))
+    steps = [float(12*np.log2(b/a)) for (i,a),(j,b) in zip(windows, windows[1:])
+             if j-i == 12]
+    return dict(adjacent_windows=len(steps), window_hz=windows, rise_st=max([0.]+steps), fall_st=min([0.]+steps))
+
+
+def describe_recordings(rows):
+    from collections import Counter
+    report = {}
+    for source in sorted({r["source"] for r in rows}):
+        group = [r for r in rows if r["source"] == source]
+        medians = [r["quality"]["median_hz"] for r in group if r["quality"].get("median_hz")]
+        ref = float(np.median(medians)) if medians else None
+        counts = Counter()
+        for row in group:
+            q = row["quality"]
+            hz = q.get("median_hz")
+            tags = []
+            if hz:
+                shift = float(12*np.log2(hz/ref))
+                q["offset_st"] = shift
+                if not q.get("adjacent_windows"): tags.append("contour_uncertain")
+                tags.append("low" if shift < -2 else "high" if shift > 2 else "middle")
+                if q.get("rise_st",0) >= 3:
+                    tags.append("rise")
+                if q.get("fall_st",0) <= -3:
+                    tags.append("fall")
+                if max(abs(shift),q.get("rise_st",0),-q.get("fall_st",0)) >= 7:
+                    tags.append("listen_pitch_jump")
+            else:
+                tags.append("pitch_uncertain")
+            q["prosody"] = tags
+            row["flags"].extend(t for t in tags if t not in row["flags"])
+            counts.update(tags)
+        report[source] = dict(reference_hz=ref, counts=dict(counts))
+    return report

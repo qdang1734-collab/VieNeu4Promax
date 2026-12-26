@@ -10,7 +10,7 @@ import uuid
 import gradio as gr
 import soundfile as sf
 
-from common import DATA, HOME, PROJECT, REPO, audio_path, digest, fingerprint, write_json
+from common import recording_paths, DATA, HOME, PROJECT, REPO, audio_path, digest, fingerprint, write_json
 
 LOCK = threading.Lock()
 
@@ -42,7 +42,7 @@ def load_clip(name):
             "flags":row["flags"],"hard_errors":row["hard_errors"],
             "speaker_similarity":row.get("speaker_similarity"),"quality":row.get("quality"),
             "decision":decision.get("decision","pending")}
-    source = PROJECT/"raw"/row["source"]
+    source = recording_paths()[row["source"]]
     context_dir = HOME/"review_context"
     context_dir.mkdir(exist_ok=True)
     context = context_dir/(name+".wav")
@@ -255,7 +255,7 @@ def create_ui():
             message = gr.Textbox(label="Kết quả lưu",interactive=False)
             save.click(save_review,[clip,transcript,transcript_ok,speaker_ok,audio_ok,boundary_ok,reviewer,note,decision],message)
             with gr.Accordion("Sửa ranh giới cắt",open=False):
-                source = gr.Dropdown(["3tieng13p_vocals.flac","5tieng27p_vocals.flac"],label="Nguồn thu")
+                source = gr.Dropdown(list(recording_paths()),label="Nguồn thu")
                 with gr.Row():
                     start = gr.Number(label="Bắt đầu trong nguồn (giây)")
                     end = gr.Number(label="Kết thúc trong nguồn (giây)")

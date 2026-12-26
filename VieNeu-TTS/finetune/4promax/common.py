@@ -93,3 +93,10 @@ def read_metadata(path):
             raise ValueError("Invalid metadata row")
         rows.append({"file_name": name.strip(), "text": text.strip()})
     return rows
+
+def recording_paths():
+    manifest = DATA / "recordings.json"
+    if manifest.exists():
+        return {k: Path(v) for k, v in json.loads(manifest.read_text("utf-8")).items()}
+    return {name: PROJECT/"raw"/name for name in
+            ("3tieng13p_vocals.flac", "5tieng27p_vocals.flac")}

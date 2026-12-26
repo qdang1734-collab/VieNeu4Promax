@@ -1,5 +1,6 @@
 """Auditable long-text inference using VieNeu's sentence/clause normalization and engine."""
 import argparse
+import os
 import gc
 import json
 import time
@@ -52,6 +53,11 @@ def join_chunks(wavs, gaps, sr, sentence_pause):
             gap = gaps[i-1] if i-1 < len(gaps) else "sentence"
             pause = {"para":sentence_pause+.14,"sentence":sentence_pause,"minor":.08}.get(gap,sentence_pause)
             from vieneu_utils.core_utils import pause_pad_samples
+            if gap == "para" and os.getenv("V4_PARAGRAPH_MS"):
+                ms = int(os.environ["V4_PARAGRAPH_MS"])
+                if not 0 <= ms <= 1500:
+                    raise ValueError("V4_PARAGRAPH_MS outside 0..1500")
+                pause = ms / 1000
             count = pause_pad_samples(wavs[i-1],x,sr,pause)
             if count: parts.append(np.zeros(count,np.float32))
         parts.append(x)
@@ -133,7 +139,7 @@ def synthesize(text,model,seed=42,temperature=.55,penalty=1.3,max_chars=200,paus
     try:
         for i,chunk in enumerate(chunks):
             torch.manual_seed(seed if chunk_seed_mode=="shared" else seed+i)
-            from text_pipeline import phones_for_text
+            from text_pipeline import phones_for_text, spoken_form
             from vieneu_utils.core_utils import max_expected_frames
             phones = phones_for_text(chunk)
             cap = min(sampling["max_new_frames"],max_expected_frames(phones))
@@ -151,7 +157,7 @@ def synthesize(text,model,seed=42,temperature=.55,penalty=1.3,max_chars=200,paus
             q,warnings = waveform_warnings(wav,tts.sample_rate,chunk,sampling["max_new_frames"])
             if len(wav)/tts.sample_rate >= cap/12.5-.08:
                 warnings.append("phoneme_frame_cap_possible_truncation")
-            results.append({"index":i,"text":chunk,"file":str(path),"quality":q,"warnings":warnings,
+            results.append({"index":i,"text":chunk,"spoken_text":spoken_form(chunk),"file":str(path),"quality":q,"warnings":warnings,
                             "duration":len(wav)/tts.sample_rate,"effective_frame_cap":cap,"phones":phones,
                             "effective_repetition_penalty":options["repetition_penalty"]})
             if pitch_checks:

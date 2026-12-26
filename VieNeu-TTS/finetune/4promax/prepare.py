@@ -1,5 +1,7 @@
 """Build newly encoded, reviewed, source-block-separated train/validation/test data."""
 import argparse
+import re
+from common import recording_paths
 import collections
 import json
 import math
@@ -36,8 +38,9 @@ def select_rows(queue, decisions, automatic=False):
                          "source_block": f"{row['source']}:{block}"})
     # Text duplicates cannot be used across splits. Exclude all copies until a
     # reviewer resolves them, rather than allowing a favorable validation score.
-    counts = collections.Counter(" ".join(r["text"].casefold().split()) for r in selected)
-    selected = [r for r in selected if counts[" ".join(r["text"].casefold().split())] == 1]
+    audio_counts = collections.Counter(r["audio_sha256"] for r in selected)
+    counts = collections.Counter(re.sub(r"[\W_]+", "", r["text"].casefold()) for r in selected)
+    selected = [r for r in selected if (not (DATA/"recordings.json").exists() or audio_counts[r["audio_sha256"]]==1) and counts[re.sub(r"[\W_]+", "", r["text"].casefold())] == 1]
     for source in {r["source"] for r in selected}:
         group = sorted([r for r in selected if r["source"] == source], key=lambda r:r["start"])
         for a,b in zip(group, group[1:]):
@@ -51,8 +54,8 @@ def require_ready(selected):
         rows = [r for r in selected if r["split"] == split]
         if len(rows) < minimum:
             raise ValueError(f"{split}: {len(rows)} approved usable rows; need >= {minimum}")
-        if {r["source"] for r in rows} != {"3tieng13p_vocals.flac", "5tieng27p_vocals.flac"}:
-            raise ValueError(f"{split}: approved rows from both recordings are required")
+        if {r["source"] for r in rows} != set(recording_paths()):
+            raise ValueError(f"{split}: need reviewed examples from each selected recording")
 
 
 def main():
@@ -76,6 +79,18 @@ def main():
                 raise ValueError("Frozen evaluation data changed: "+split)
     status = {"approved_usable":len(selected), "pending":len(pending),
               "splits":dict(collections.Counter(r["split"] for r in selected)), "ready":False}
+    if (DATA/"recordings.json").exists():
+        coverage = {}
+        for source in recording_paths():
+            coverage[source] = {}
+            for split in ("train","validation","heldout"):
+                group = [r for r in selected if r["source"]==source and r["split"]==split]
+                coverage[source][split] = dict(collections.Counter(
+                    tag for r in group for tag in r["quality"].get("prosody", ["pitch_uncertain"])))
+        status["prosody_by_source"] = coverage
+        status["missing_train_examples"] = {
+            source: sorted(set(("high","low","rise","fall"))-set(counts["train"]))
+            for source,counts in coverage.items()}
     try:
         require_ready(selected)
         status["ready"] = True
@@ -94,7 +109,7 @@ def main():
     import pyarrow as pa
     import pyarrow.parquet as pq
     from vieneu import Vieneu
-    from text_pipeline import phones_for_text
+    from text_pipeline import phones_for_text, spoken_form
     tts = Vieneu(mode="v3turbo", backend="onnx", precision="fp32",
                  backbone_repo=base_path(), onnx_dir=str(Path(base_path()) / "onnx_update"))
     encoder = tts.engine._ensure_speaker_encoder()
@@ -136,7 +151,7 @@ def main():
         if not cache.exists():
             write_json(cache,{"identity":identity,"phones":phones,"codes":codes.tolist(),
                               "speaker_embedding":emb.tolist()})
-        output.append({**row,"phones":phones,"codes":codes.tolist(),"speaker_embedding":emb.tolist()})
+        output.append({**row,"spoken_text":spoken_form(row["text"]),"phones":phones,"codes":codes.tolist(),"speaker_embedding":emb.tolist()})
         if (i+1)%20 == 0:
             print(f"encoded reviewed rows {i+1}/{len(selected)}",flush=True)
     last = collections.Counter(r["codes"][-1][0] for r in output)
