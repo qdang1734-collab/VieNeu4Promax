@@ -1,0 +1,492 @@
+{
+  "schema_version": 2,
+  "version": "2026.10.v5-candidates-unapproved",
+  "description": "External pronunciation dictionary for VieNeu 4Promax. All built-in entries are unapproved candidates requiring human listening review against the target narrator voice. Display text/subtitles always keep original spelling.",
+  "policy": {
+    "require_human_approval_before_apply": true,
+    "longest_match_first": true,
+    "strict_word_boundaries": true,
+    "preserve_display_text": true,
+    "never_assume_japanese_reading_for_english": true,
+    "never_blindly_map_r_to_gi": true,
+    "forbidden_rewrites": {
+      "Al": [
+        "AI",
+        "A I",
+        "ây ai",
+        "ây-ai",
+        "An",
+        "an"
+      ]
+    }
+  },
+  "entries": [
+    {
+      "term": "Mushoku Tensei",
+      "category": "foreign_name",
+      "language": "ja_title",
+      "case_sensitive": false,
+      "protect_in_chunking": true,
+      "approved": false,
+      "status": "candidate_needs_review",
+      "approved_spoken": null,
+      "candidates": [
+        {
+          "id": "original",
+          "spoken": "Mushoku Tensei",
+          "note": "Keep original romanized title for direct SEA-G2P/model comparison."
+        },
+        {
+          "id": "vi_spaced",
+          "spoken": "Mu-sô-cư Tên-sây",
+          "note": "Unapproved Vietnamese phonetic approximation; listen before approving."
+        }
+      ],
+      "audio_samples": [],
+      "notes": "Multi-word title; keep intact during chunk splitting."
+    },
+    {
+      "term": "Light Novel",
+      "category": "english",
+      "language": "en",
+      "case_sensitive": false,
+      "protect_in_chunking": true,
+      "approved": false,
+      "status": "candidate_needs_review",
+      "approved_spoken": null,
+      "candidates": [
+        {
+          "id": "original_en",
+          "spoken": "Light Novel",
+          "note": "Keep English spelling for SEA-G2P English handling; do NOT use Japanese reading."
+        },
+        {
+          "id": "vi_en_approx",
+          "spoken": "Lai No-vồ",
+          "note": "Unapproved English-based Vietnamese approximation; test by listening."
+        }
+      ],
+      "audio_samples": [],
+      "notes": "English phrase (NOT Japanese katakana reading). Keep together when splitting chunks."
+    },
+    {
+      "term": "Anime Wiki",
+      "category": "english",
+      "language": "en",
+      "case_sensitive": false,
+      "protect_in_chunking": true,
+      "approved": false,
+      "status": "candidate_needs_review",
+      "approved_spoken": null,
+      "candidates": [
+        {
+          "id": "original_en",
+          "spoken": "Anime Wiki",
+          "note": "Keep original spelling; Gop_y_V4 notes narrator stresses 'Wiki'."
+        },
+        {
+          "id": "vi_approx",
+          "spoken": "A-ni-me Wi-ki",
+          "note": "Unapproved candidate; compare stress on Wiki against source recording."
+        }
+      ],
+      "audio_samples": [],
+      "notes": "Multi-word phrase; matched before shorter 'Wiki' via longest-match-first."
+    },
+    {
+      "term": "Re:Zero",
+      "category": "foreign_name",
+      "language": "mixed_title",
+      "case_sensitive": false,
+      "protect_in_chunking": true,
+      "approved": false,
+      "status": "candidate_needs_review",
+      "approved_spoken": null,
+      "candidates": [
+        {
+          "id": "original",
+          "spoken": "Re:Zero",
+          "note": "Keep original spelling; inspect SEA-G2P handling of colon."
+        },
+        {
+          "id": "space_no_colon",
+          "spoken": "Re Zero",
+          "note": "Avoid colon turning into pause/comma in G2P; keep 'r' sound (never 'gi')."
+        },
+        {
+          "id": "vi_approx",
+          "spoken": "Ri Dê-rô",
+          "note": "Unapproved phonetic candidate; preserve 'r', never map r->gi."
+        }
+      ],
+      "audio_samples": [],
+      "notes": "Colon-joined title; must not be split at colon or corrupt 'r' into 'gi'."
+    },
+    {
+      "term": "Priscilla",
+      "category": "foreign_name",
+      "language": "proper_noun",
+      "case_sensitive": true,
+      "protect_in_chunking": true,
+      "approved": false,
+      "status": "candidate_needs_review",
+      "approved_spoken": null,
+      "candidates": [
+        {
+          "id": "original",
+          "spoken": "Priscilla",
+          "note": "Original spelling for baseline listening."
+        },
+        {
+          "id": "vi_approx",
+          "spoken": "Pri-si-la",
+          "note": "Unapproved phonetic candidate; keep 'r', never map r->gi."
+        }
+      ],
+      "audio_samples": [],
+      "notes": "Re:Zero character name; keep 'r' intact."
+    },
+    {
+      "term": "Vollachia",
+      "category": "foreign_name",
+      "language": "proper_noun",
+      "case_sensitive": true,
+      "protect_in_chunking": true,
+      "approved": false,
+      "status": "candidate_needs_review",
+      "approved_spoken": null,
+      "candidates": [
+        {
+          "id": "original",
+          "spoken": "Vollachia",
+          "note": "Original spelling for baseline listening."
+        },
+        {
+          "id": "vi_approx",
+          "spoken": "Vô-la-ki-a",
+          "note": "Unapproved candidate; verify '-kia' vs '-chia' against target narrator."
+        }
+      ],
+      "audio_samples": [],
+      "notes": "Re:Zero empire name."
+    },
+    {
+      "term": "Roswaal",
+      "category": "foreign_name",
+      "language": "proper_noun",
+      "case_sensitive": true,
+      "protect_in_chunking": true,
+      "approved": false,
+      "status": "candidate_needs_review",
+      "approved_spoken": null,
+      "candidates": [
+        {
+          "id": "original",
+          "spoken": "Roswaal",
+          "note": "Original spelling for baseline listening."
+        },
+        {
+          "id": "vi_approx_1",
+          "spoken": "Rô-wa",
+          "note": "Experimental candidate from earlier notes; NOT approved yet."
+        },
+        {
+          "id": "vi_approx_2",
+          "spoken": "Rốt-wa",
+          "note": "Unapproved candidate preserving 'r' and syllable break; never map r->gi."
+        }
+      ],
+      "audio_samples": [],
+      "notes": "Re:Zero character name; do NOT map 'r' to 'gi'."
+    },
+    {
+      "term": "Arakiya",
+      "category": "foreign_name",
+      "language": "proper_noun",
+      "case_sensitive": true,
+      "protect_in_chunking": true,
+      "approved": false,
+      "status": "candidate_needs_review",
+      "approved_spoken": null,
+      "candidates": [
+        {
+          "id": "original",
+          "spoken": "Arakiya",
+          "note": "Original spelling for baseline listening."
+        },
+        {
+          "id": "vi_approx",
+          "spoken": "A-ra-ki-a",
+          "note": "Unapproved phonetic candidate; preserve 'r' (never r->gi)."
+        }
+      ],
+      "audio_samples": [],
+      "notes": "Re:Zero character name."
+    },
+    {
+      "term": "Mizelda",
+      "category": "foreign_name",
+      "language": "proper_noun",
+      "case_sensitive": true,
+      "protect_in_chunking": true,
+      "approved": false,
+      "status": "candidate_needs_review",
+      "approved_spoken": null,
+      "candidates": [
+        {
+          "id": "original",
+          "spoken": "Mizelda",
+          "note": "Original spelling; Gop_y_V4 noted V2 dropped the middle '-zel-' syllable."
+        },
+        {
+          "id": "vi_preserve_mid_1",
+          "spoken": "Mi-zen-đa",
+          "note": "Unapproved candidate explicitly preserving middle syllable '-zen-'."
+        },
+        {
+          "id": "vi_preserve_mid_2",
+          "spoken": "Mi-deo-đa",
+          "note": "Unapproved alternative preserving middle syllable; requires listening."
+        }
+      ],
+      "audio_samples": [],
+      "notes": "Gop_y_V4.txt: V2 lost the middle syllable in Mizelda. Compare candidates by listening."
+    },
+    {
+      "term": "Cecilus",
+      "category": "foreign_name",
+      "language": "proper_noun",
+      "case_sensitive": true,
+      "protect_in_chunking": true,
+      "approved": false,
+      "status": "candidate_needs_review",
+      "approved_spoken": null,
+      "candidates": [
+        {
+          "id": "original",
+          "spoken": "Cecilus",
+          "note": "Original spelling for baseline listening."
+        },
+        {
+          "id": "vi_approx_1",
+          "spoken": "Sê-si-lớt",
+          "note": "Unapproved phonetic candidate; compare against narrator."
+        },
+        {
+          "id": "vi_approx_2",
+          "spoken": "Xê-xi-lút",
+          "note": "Unapproved alternative candidate."
+        }
+      ],
+      "audio_samples": [],
+      "notes": "Re:Zero character name."
+    },
+    {
+      "term": "Series",
+      "category": "english",
+      "language": "en",
+      "case_sensitive": false,
+      "protect_in_chunking": false,
+      "approved": false,
+      "status": "candidate_needs_review",
+      "approved_spoken": null,
+      "candidates": [
+        {
+          "id": "original_en",
+          "spoken": "Series",
+          "note": "Keep English spelling for bilingual SEA-G2P; do NOT assume Japanese reading."
+        },
+        {
+          "id": "vi_en_approx",
+          "spoken": "Xê-ri",
+          "note": "Common Vietnamese loanword reading; unapproved until checked against narrator."
+        },
+        {
+          "id": "vi_en_approx_2",
+          "spoken": "Si-ri-z",
+          "note": "Closer to English reading; unapproved until listened."
+        }
+      ],
+      "audio_samples": [],
+      "notes": "English word used in Vietnamese narration; do NOT assume Japanese reading or map r->gi."
+    },
+    {
+      "term": "Subaru",
+      "category": "foreign_name",
+      "language": "proper_noun",
+      "case_sensitive": true,
+      "protect_in_chunking": true,
+      "approved": false,
+      "status": "candidate_needs_review",
+      "approved_spoken": null,
+      "candidates": [
+        {
+          "id": "original",
+          "spoken": "Subaru",
+          "note": "Original spelling."
+        },
+        {
+          "id": "vi_approx",
+          "spoken": "Su-ba-ru",
+          "note": "Unapproved phonetic candidate; preserve 'r'."
+        }
+      ],
+      "audio_samples": [],
+      "notes": "Re:Zero protagonist name."
+    },
+    {
+      "term": "Emilia",
+      "category": "foreign_name",
+      "language": "proper_noun",
+      "case_sensitive": true,
+      "protect_in_chunking": true,
+      "approved": false,
+      "status": "candidate_needs_review",
+      "approved_spoken": null,
+      "candidates": [
+        {
+          "id": "original",
+          "spoken": "Emilia",
+          "note": "Original spelling."
+        },
+        {
+          "id": "vi_approx",
+          "spoken": "Ê-mi-li-a",
+          "note": "Unapproved phonetic candidate."
+        }
+      ],
+      "audio_samples": [],
+      "notes": "Re:Zero character name."
+    },
+    {
+      "term": "Jamal",
+      "category": "foreign_name",
+      "language": "proper_noun",
+      "case_sensitive": true,
+      "protect_in_chunking": true,
+      "approved": false,
+      "status": "candidate_needs_review",
+      "approved_spoken": null,
+      "candidates": [
+        {
+          "id": "original",
+          "spoken": "Jamal",
+          "note": "Original spelling; ends with 'al' so strict word boundaries prevent 'Al' rule collisions."
+        },
+        {
+          "id": "vi_approx",
+          "spoken": "Gia-man",
+          "note": "Unapproved phonetic candidate; compare against narrator."
+        }
+      ],
+      "audio_samples": [],
+      "notes": "Re:Zero character name; also a boundary test against 'Al'."
+    },
+    {
+      "term": "Abel",
+      "category": "foreign_name",
+      "language": "proper_noun",
+      "case_sensitive": true,
+      "protect_in_chunking": true,
+      "approved": false,
+      "status": "candidate_needs_review",
+      "approved_spoken": null,
+      "candidates": [
+        {
+          "id": "original",
+          "spoken": "Abel",
+          "note": "Original spelling; Gop_y_V4 notes verifying Abel separately from Al."
+        },
+        {
+          "id": "vi_approx_1",
+          "spoken": "A-ben",
+          "note": "Unapproved phonetic candidate."
+        },
+        {
+          "id": "vi_approx_2",
+          "spoken": "Ây-bồ",
+          "note": "Unapproved English-style candidate; listen before choosing."
+        }
+      ],
+      "audio_samples": [],
+      "notes": "Re:Zero character name; verify alongside Al in Gop_y_V4.txt."
+    },
+    {
+      "term": "Wiki",
+      "category": "english",
+      "language": "en",
+      "case_sensitive": false,
+      "protect_in_chunking": false,
+      "approved": false,
+      "status": "candidate_needs_review",
+      "approved_spoken": null,
+      "candidates": [
+        {
+          "id": "original_en",
+          "spoken": "Wiki",
+          "note": "Keep original spelling; Gop_y_V4 highlights emphasis on Wiki."
+        },
+        {
+          "id": "vi_approx",
+          "spoken": "Wi-ki",
+          "note": "Unapproved candidate."
+        }
+      ],
+      "audio_samples": [],
+      "notes": "Shorter term than 'Anime Wiki' — longest-match-first ensures 'Anime Wiki' takes precedence."
+    },
+    {
+      "term": "Rem",
+      "category": "foreign_name",
+      "language": "proper_noun",
+      "case_sensitive": true,
+      "protect_in_chunking": true,
+      "approved": false,
+      "status": "candidate_needs_review",
+      "approved_spoken": null,
+      "candidates": [
+        {
+          "id": "original",
+          "spoken": "Rem",
+          "note": "Original spelling; case-sensitive + strict word boundary avoids corrupting 'rèm' or 'Remember'."
+        },
+        {
+          "id": "vi_approx",
+          "spoken": "Rem",
+          "note": "Keep 'r' sound, never map r->gi."
+        }
+      ],
+      "audio_samples": [],
+      "notes": "Short proper name; strictly case-sensitive and word-bounded."
+    },
+    {
+      "term": "Al",
+      "category": "foreign_name",
+      "language": "proper_noun",
+      "case_sensitive": true,
+      "protect_in_chunking": true,
+      "approved": false,
+      "status": "candidate_needs_review",
+      "approved_spoken": null,
+      "candidates": [
+        {
+          "id": "original_Al",
+          "spoken": "Al",
+          "note": "Original spelling; verify SEA-G2P does NOT misread 'Al' as 'AI' / 'ây ai'."
+        },
+        {
+          "id": "hyphen_A_l",
+          "spoken": "A-l",
+          "note": "Candidate from Gop_y_V4.txt for A/B listening comparison."
+        },
+        {
+          "id": "jp_A_ru",
+          "spoken": "A ru",
+          "note": "Candidate from Gop_y_V4.txt for A/B listening comparison; unapproved until listened."
+        }
+      ],
+      "audio_samples": [],
+      "notes": "CRITICAL (Gop_y_V4.txt): NEVER turn Al into AI, ây ai, or An. Compare Al, A-l, and A ru on the target voice. Strict word boundary + case-sensitive so Abel, Jamal, Alan, Always, Alpha are never touched."
+    }
+  ]
+}

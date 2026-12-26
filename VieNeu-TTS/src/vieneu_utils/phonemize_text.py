@@ -7,10 +7,34 @@ which provides a unified, tested, and maintained Vietnamese G2P pipeline.
 import functools
 import logging
 import re
-from typing import Optional
-from sea_g2p import SEAPipeline, G2P, Normalizer, punc_norm
+from typing import Optional, Sequence
+
+try:
+    from sea_g2p import SEAPipeline, G2P, Normalizer, punc_norm
+    SEA_G2P_AVAILABLE = True
+    _SEA_G2P_IMPORT_ERROR: Optional[Exception] = None
+except ImportError as _err:
+    SEAPipeline = None
+    G2P = None
+    Normalizer = None
+    punc_norm = None
+    SEA_G2P_AVAILABLE = False
+    _SEA_G2P_IMPORT_ERROR = _err
 
 logger = logging.getLogger("Vieneu.Phonemizer")
+
+
+def is_sea_g2p_available() -> bool:
+    """Return True when the real ``sea_g2p`` package is importable."""
+    return SEA_G2P_AVAILABLE
+
+
+def _require_sea_g2p() -> None:
+    if not SEA_G2P_AVAILABLE:
+        raise ImportError(
+            "sea-g2p is not installed in this Python environment; "
+            "normalization and G2P require the real sea-g2p package."
+        ) from _SEA_G2P_IMPORT_ERROR
 
 # Tách đoạn theo newline — dùng để normalize theo từng đoạn (ranh giới tự nhiên)
 # trước khi chia chunk, giữ input cho regex backtracking ở mức an toàn.
@@ -64,6 +88,7 @@ class PuncNormalizer:
     """``sea_g2p.Normalizer`` với punc_norm mặc định True."""
 
     def __init__(self, lang: str = "vi") -> None:
+        _require_sea_g2p()
         self._n = Normalizer(lang=lang)
 
     def normalize(self, text, punc_norm: bool = True):
@@ -76,19 +101,21 @@ class PuncNormalizer:
 # ---------------------------------------------------------------------------
 # Shared singletons (instantiation is lazy-safe and thread-safe via GIL)
 # ---------------------------------------------------------------------------
-_pipeline: SEAPipeline = None
-_g2p: G2P = None
-_normalizer: PuncNormalizer = None
+_pipeline = None
+_g2p = None
+_normalizer: Optional[PuncNormalizer] = None
 
-def _get_pipeline() -> SEAPipeline:
+def _get_pipeline():
     global _pipeline
     if _pipeline is None:
+        _require_sea_g2p()
         _pipeline = SEAPipeline(lang="vi")
     return _pipeline
 
-def _get_g2p() -> G2P:
+def _get_g2p():
     global _g2p
     if _g2p is None:
+        _require_sea_g2p()
         _g2p = G2P(lang="vi")
     return _g2p
 
@@ -101,6 +128,66 @@ def _get_normalizer() -> PuncNormalizer:
 # ---------------------------------------------------------------------------
 # Public API  (same signatures as before — callers don't need to change)
 # ---------------------------------------------------------------------------
+
+def normalize_text_stage(
+    text: str,
+    *,
+    punc_norm: bool = False,
+    keep_cues: bool = True,
+) -> str:
+    """Run ONLY the SEA-G2P normalization stage (stage 3 of display->spoken->normalized->phones).
+
+    Preserves inline emotion cues when ``keep_cues=True`` and keeps original sentence
+    punctuation when ``punc_norm=False`` (avoiding forced periods on short questions).
+    """
+    normalizer = _get_normalizer()
+    if keep_cues and ("[" in text or "<|emotion_" in text):
+        parts = []
+        for i, part in enumerate(_EMOTION_SPLIT_RE.split(text)):
+            if i % 2 == 1:
+                tok = _emotion_tag_token(part)
+                parts.append(tok if tok is not None else part)
+            elif part.strip():
+                parts.append(normalizer.normalize(part, punc_norm=False))
+        joined = " ".join(p for p in parts if p)
+        if punc_norm:
+            _require_sea_g2p()
+            return globals()["punc_norm"](joined)
+        return joined
+    return normalizer.normalize(text, punc_norm=punc_norm)
+
+
+def phonemize_normalized_stage(
+    normalized_text: str,
+    *,
+    punc_norm: bool = False,
+    phoneme_dict: Optional[dict] = None,
+) -> str:
+    """Run ONLY the SEA-G2P G2P stage on already-normalized text."""
+    _require_sea_g2p()
+    if "[" in normalized_text or "<|emotion_" in normalized_text:
+        out = ""
+        for i, part in enumerate(_EMOTION_SPLIT_RE.split(normalized_text)):
+            token = _emotion_tag_token(part) if i % 2 == 1 else None
+            if token is not None:
+                out = (out + " " + token) if out else token
+                continue
+            if part and part.strip():
+                ph = _get_g2p().phonemize_batch(
+                    [part], punc_norm=False, phoneme_dict=phoneme_dict
+                )[0]
+                if not ph:
+                    continue
+                if not out:
+                    out = ph
+                elif ph[0] in _ATTACHING_PUNCT:
+                    out += ph
+                else:
+                    out += " " + ph
+        return globals()["punc_norm"](out) if punc_norm else out
+    return _get_g2p().phonemize_batch(
+        [normalized_text], punc_norm=punc_norm, phoneme_dict=phoneme_dict
+    )[0]
 
 @functools.lru_cache(maxsize=1024)
 def _phonemize_cached(text: str, punc_norm: bool = True) -> str:
@@ -150,6 +237,7 @@ def phonemize_text_with_emotions(text: str) -> str:
         else:
             out += " " + ph
     # Chốt dấu cuối ở mức cả chunk (fragment bên trong đã punc_norm=False).
+    _require_sea_g2p()
     return punc_norm(out)
 
 
@@ -265,6 +353,8 @@ def normalize_to_chunks(
     text: str,
     max_chars: int = 256,
     skip_normalize: bool = False,
+    protected_phrases: Optional[Sequence[str]] = None,
+    protect_names: bool = False,
 ) -> list[str]:
     """Split text thành chunks <= max_chars, cắt ở ranh giới CÂU.
 
@@ -280,9 +370,17 @@ def normalize_to_chunks(
     if not text:
         return []
 
+    _require_sea_g2p()
     chunks: list[str] = []
     for sentences in _normalized_sentences_by_para(text, skip_normalize=skip_normalize):
-        chunks.extend(pack_sentences_into_chunks(sentences, max_chars=max_chars))
+        chunks.extend(
+            pack_sentences_into_chunks(
+                sentences,
+                max_chars=max_chars,
+                protected_phrases=protected_phrases,
+                protect_names=protect_names,
+            )
+        )
     return [punc_norm(c) for c in chunks]
 
 
@@ -352,7 +450,11 @@ def _merge_short_chunks(
 
 
 def normalize_to_chunks_v3_with_gaps(
-    text: str, max_chars: int = 256, min_chunk_chars: int = 20
+    text: str,
+    max_chars: int = 256,
+    min_chunk_chars: int = 20,
+    protected_phrases: Optional[Sequence[str]] = None,
+    protect_names: bool = False,
 ) -> tuple[list[str], list[str]]:
     """Như :func:`normalize_to_chunks_v3` nhưng trả kèm loại ranh giới GIỮA các
     chunk để ghép audio nghỉ dài/ngắn theo ngữ cảnh.
@@ -371,11 +473,17 @@ def normalize_to_chunks_v3_with_gaps(
     if not text:
         return [], []
 
+    _require_sea_g2p()
     keep_cues = "[" in text or "<|emotion_" in text
     chunks: list[str] = []
     gaps: list[str] = []
     for sentences in _normalized_sentences_by_para(text, keep_cues=keep_cues):
-        para_chunks = pack_sentences_into_chunks(sentences, max_chars=max_chars)
+        para_chunks = pack_sentences_into_chunks(
+            sentences,
+            max_chars=max_chars,
+            protected_phrases=protected_phrases,
+            protect_names=protect_names,
+        )
         if not para_chunks:
             continue
         if chunks:                   # ranh giới với đoạn TRƯỚC đó là ngắt đoạn

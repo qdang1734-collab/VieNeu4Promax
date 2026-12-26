@@ -7,12 +7,77 @@ import threading
 import time
 import uuid
 
-import gradio as gr
-import soundfile as sf
+try:
+    import gradio as gr
+except ImportError:
+    gr = None  # type: ignore[assignment]
+
+try:
+    import soundfile as sf
+except ImportError:
+    sf = None  # type: ignore[assignment]
 
 from common import recording_paths, DATA, HOME, PROJECT, REPO, audio_path, digest, fingerprint, write_json
 
 LOCK = threading.Lock()
+DEFAULT_SHARE = False
+STANDARD_FILTER_TAGS = (
+    "all",
+    "english",
+    "foreign_name",
+    "low",
+    "high",
+    "emphasis",
+    "pitch_uncertain",
+    "speaker_uncertain",
+)
+
+
+def _gr_update(**kwargs):
+    if gr is not None:
+        return gr.update(**kwargs)
+    return {"__type__": "update", **kwargs}
+
+
+def _gr_error(message):
+    if gr is not None:
+        return gr.Error(message)
+    return ValueError(message)
+
+
+def _row_tags(row):
+    tags = []
+    for key in ("flags", "tags", "prosody_tags", "suggested_tags"):
+        for item in row.get(key) or []:
+            if item not in tags:
+                tags.append(item)
+    quality = row.get("quality") or {}
+    if isinstance(quality, dict):
+        for item in quality.get("prosody") or []:
+            if item not in tags:
+                tags.append(item)
+    return tags
+
+
+def launch_kwargs(server_name="127.0.0.1", server_port=18081, share=False, allow_public_share=False):
+    """Build local-only Gradio launch options; public share links are blocked by default."""
+    if share and not allow_public_share:
+        raise ValueError(
+            "Gradio share=True is disabled by default for privacy/security. "
+            "Use local binding (127.0.0.1) or colab_review.py inside notebooks."
+        )
+    return {
+        "server_name": server_name,
+        "server_port": server_port,
+        "share": bool(share),
+        "allowed_paths": [
+            str(DATA / "raw_audio"),
+            str(PROJECT / "dataset/raw_audio"),
+            str(HOME / "review_context"),
+            str(HOME / "evaluation"),
+        ],
+        "show_error": False,
+    }
 
 
 def queue():
@@ -26,11 +91,31 @@ def decisions():
 
 def choices(flag="all", pending=True):
     done = decisions()
-    rows = [r for r in queue() if (flag == "all" or flag in r["flags"])
+    rows = [r for r in queue() if (flag == "all" or flag in _row_tags(r))
             and (not pending or done.get(r["file_name"],{}).get("decision") not in ("approve","reject","superseded"))]
-    rows.sort(key=lambda r:("speaker_outlier_investigate" not in r["flags"], not bool(r["hard_errors"]),r["source"],r["start"]))
+    rows.sort(key=lambda r:("speaker_outlier_investigate" not in _row_tags(r) and "speaker_uncertain" not in _row_tags(r),
+                            not bool(r.get("hard_errors")),r["source"],r["start"]))
     values = [(f"{r['file_name']} | {r['duration']:.2f}s",r["file_name"]) for r in rows[:200]]
-    return gr.update(choices=values,value=values[0][1] if values else None)
+    return _gr_update(choices=values,value=values[0][1] if values else None)
+
+
+def _write_context_slice(source, start, end, out_path):
+    """Extract a bounded context slice with soundfile -> audio_diagnostics/ffmpeg fallback."""
+    if sf is not None:
+        try:
+            source_info = sf.info(source)
+            c_start = max(0.0, float(start))
+            c_end = min(float(source_info.duration), float(end))
+            with sf.SoundFile(source) as f:
+                f.seek(round(c_start * source_info.samplerate))
+                wav = f.read(max(1, round((c_end - c_start) * source_info.samplerate)), dtype="float32", always_2d=True)
+            sf.write(out_path, wav, source_info.samplerate, subtype="PCM_24")
+            return
+        except Exception:
+            pass
+    from audio_diagnostics import read_audio_segment, write_wav_pcm
+    wav, sr = read_audio_segment(source, max(0.0, float(start)), float(end), mono=True)
+    write_wav_pcm(out_path, wav, sr, subtype="PCM_16")
 
 
 def load_clip(name):
@@ -38,22 +123,30 @@ def load_clip(name):
         return None,None,"",{},"",0,0,False,False,False,False,"",""
     row = next(r for r in queue() if r["file_name"]==name)
     decision = decisions().get(name,{})
-    info = {"source":row["source"],"start":row["start"],"end":row["end"],
-            "flags":row["flags"],"hard_errors":row["hard_errors"],
-            "speaker_similarity":row.get("speaker_similarity"),"quality":row.get("quality"),
+    display_text = decision.get("corrected_text", row.get("display_text", row["text"]))
+    spoken_preview = row.get("spoken_text")
+    phones_preview = row.get("phones")
+    try:
+        from text_pipeline import spoken_form
+        spoken_preview = spoken_form(display_text)
+    except Exception:
+        pass
+    info = {"source":row["source"],"start":row.get("original_start",row["start"]),
+            "end":row.get("original_end",row["end"]),"flags":row.get("flags",[]),
+            "tags":_row_tags(row),"suggested_tags":row.get("suggested_tags",[]),
+            "tags_require_review":row.get("tags_require_review",True),
+            "hard_errors":row.get("hard_errors",[]),
+            "speaker_similarity":row.get("speaker_similarity"),
+            "speaker_cluster_id":row.get("speaker_cluster_id"),
+            "quality":row.get("quality"),"diagnostics":row.get("diagnostics"),
+            "display_text":display_text,"spoken_text":spoken_preview,"phones_preview":phones_preview,
             "decision":decision.get("decision","pending")}
     source = recording_paths()[row["source"]]
     context_dir = HOME/"review_context"
     context_dir.mkdir(exist_ok=True)
     context = context_dir/(name+".wav")
-    source_info = sf.info(source)
-    start = max(0,row["start"]-3)
-    end = min(source_info.duration,row["end"]+3)
-    with sf.SoundFile(source) as f:
-        f.seek(round(start*source_info.samplerate))
-        wav = f.read(round((end-start)*source_info.samplerate),dtype="float32",always_2d=True)
-    sf.write(context,wav,source_info.samplerate,subtype="PCM_24")
-    return (str(audio_path(row)),str(context),decision.get("corrected_text",row["text"]),info,
+    _write_context_slice(source, max(0.0, row["start"] - 3.0), row["end"] + 3.0, context)
+    return (str(audio_path(row)),str(context),display_text,info,
             row["source"],row["start"],row["end"],decision.get("transcript_ok",False),
             decision.get("speaker_ok",False),decision.get("audio_ok",False),decision.get("boundary_ok",False),
             decision.get("reviewer",""),decision.get("note",""))
@@ -61,14 +154,14 @@ def load_clip(name):
 
 def save_review(name,text,transcript_ok,speaker_ok,audio_ok,boundary_ok,reviewer,note,decision):
     if (DATA/"release.json").exists():
-        raise gr.Error("Dataset release is frozen. Create a new dataset version before editing reviews.")
+        raise _gr_error("Dataset release is frozen. Create a new dataset version before editing reviews.")
     if not name or not reviewer.strip() or not note.strip():
-        raise gr.Error("Clip, reviewer and investigation note are required.")
+        raise _gr_error("Clip, reviewer and investigation note are required.")
     row = next(r for r in queue() if r["file_name"]==name)
     if decision=="approve" and (not all((transcript_ok,speaker_ok,audio_ok,boundary_ok)) or not text.strip() or row["hard_errors"]):
-        raise gr.Error("Approval requires all four checks, exact transcript and no hard errors.")
+        raise _gr_error("Approval requires all four checks, exact transcript and no hard errors.")
     if digest(audio_path(row)) != row["audio_sha256"]:
-        raise gr.Error("Audio changed since audit. Audit again before reviewing.")
+        raise _gr_error("Audio changed since audit. Audit again before reviewing.")
     with LOCK:
         values = decisions()
         values[name] = {"fingerprint":fingerprint(row),"corrected_text":text.strip(),"decision":decision,
@@ -81,7 +174,7 @@ def save_review(name,text,transcript_ok,speaker_ok,audio_ok,boundary_ok,reviewer
 
 def propose_recut(name,source,start,end,text,note):
     if (DATA/"release.json").exists():
-        raise gr.Error("Dataset release is frozen")
+        raise _gr_error("Dataset release is frozen")
     from recut import recut
     with LOCK:
         new = recut(source,float(start),float(end),text,name,note)
@@ -155,7 +248,7 @@ def reading_status():
         stages={"training":"đang huấn luyện","encoding":"đang mã hóa audio",
                 "merging":"đang ghép adapter và kiểm tra sinh âm thanh"}
         message="Bản mới: "+stages.get(pipeline.get("stage"),"chưa sẵn sàng")
-    return message,gr.update(interactive=ready)
+    return message,_gr_update(interactive=ready)
 
 
 def read_4promax(text,seed,temp,penalty,max_chars,pause,asr,preserve_repeats=True):
@@ -203,8 +296,10 @@ def rating(pair_id,preference,similarity_a,similarity_b,natural_a,natural_b,issu
 
 
 def create_ui():
+    if gr is None:
+        raise ImportError("gradio is required for Gradio UI; use colab_review.py in Colab notebooks.")
     rows = queue()
-    flags = ["all"]+sorted({f for r in rows for f in r["flags"]})
+    flags = list(STANDARD_FILTER_TAGS) + sorted({f for r in rows for f in _row_tags(r) if f not in STANDARD_FILTER_TAGS})
     suite = json.loads((REPO/"finetune/4promax/evaluation.json").read_text())
     with gr.Blocks(title="VieNeu 4Promax") as demo:
         gr.Markdown("# VieNeu 4Promax")
@@ -352,6 +447,4 @@ def create_ui():
 
 
 if __name__ == "__main__":
-    create_ui().queue(default_concurrency_limit=1,max_size=8).launch(server_name="127.0.0.1",server_port=18081,
-        share=False,allowed_paths=[str(DATA/"raw_audio"),str(PROJECT/"dataset/raw_audio"),
-                                  str(HOME/"review_context"),str(HOME/"evaluation")],show_error=False)
+    create_ui().queue(default_concurrency_limit=1,max_size=8).launch(**launch_kwargs(share=DEFAULT_SHARE))

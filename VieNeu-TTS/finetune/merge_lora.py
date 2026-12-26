@@ -1,11 +1,10 @@
 """Merge a LoRA adapter into the base weights and export a ready-to-use model folder.
 
-    uv run python finetune/merge_lora.py --adapter finetune/output/my_voice/adapter --out finetune/output/my_voice/merged
+    uv run python finetune/merge_lora.py --adapter finetune/output/my_voice/adapter --out finetune/output/my_voice/merged --precision auto
     # optional: --push-to-hub your-name/VieNeu-TTS-v3-Turbo-my-voice [--private]
 
-The output folder mirrors the official repo layout, so it works as
-``Vieneu(mode="v3turbo", backbone_repo="finetune/output/my_voice/merged")`` on the
-PyTorch/GPU backend, or as ``backbone_repo="your-name/…"`` after pushing it to the Hub.
+Merging always executes in FP32 for full numerical fidelity, then exports weights using
+the resolved ``--precision`` dtype (``auto``: fp16 on T4/CC<8, bf16 on Ampere+, fp32 on CPU).
 """
 from __future__ import annotations
 
@@ -19,37 +18,69 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "src"))
 sys.path.insert(0, str(ROOT / "finetune"))
 
-from vieneu_lora.lora import export_merged, load_adapter, merge_lora_into   # noqa: E402
-from vieneu_lora.utils import safe_path                                     # noqa: E402
+from vieneu_lora.lora import export_merged, load_adapter, merge_lora_into              # noqa: E402
+from vieneu_lora.utils import PINNED_BASE_REPO, PINNED_BASE_REVISION, resolve_precision, safe_path  # noqa: E402
+
+
+def parse_args():
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument("--adapter", required=True, help="adapter folder written by train_lora.py / train.py")
+    ap.add_argument("--out", required=True, help="output folder for the merged model")
+    ap.add_argument("--base", default=PINNED_BASE_REPO)
+    ap.add_argument("--base-revision", default=PINNED_BASE_REVISION)
+    ap.add_argument("--subfolder", default="update")
+    ap.add_argument("--precision", choices=["auto", "fp16", "bf16", "fp32"], default="auto",
+                    help="Export weight precision: auto (T4->fp16, Ampere+->bf16, CPU->fp32), fp16, bf16, fp32")
+    ap.add_argument("--device", choices=["auto", "cuda", "cpu"], default="auto")
+    ap.add_argument("--push-to-hub", default=None, help="HF repo id to upload the merged folder to")
+    ap.add_argument("--private", action="store_true")
+    return ap.parse_args()
 
 
 def main() -> None:
-    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("--adapter", required=True, help="adapter folder written by train_lora.py")
-    ap.add_argument("--out", required=True, help="output folder for the merged model")
-    ap.add_argument("--base", default="pnnbao-ump/VieNeu-TTS-v3-Turbo")
-    ap.add_argument("--subfolder", default="update")
-    ap.add_argument("--push-to-hub", default=None, help="HF repo id to upload the merged folder to")
-    ap.add_argument("--private", action="store_true")
-    args = ap.parse_args()
+    args = parse_args()
 
     from transformers import AutoTokenizer
     from vieneu._v3_turbo_engine.hub_load_v3_turbo import load_v3_turbo_checkpoint
-    device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
-    print(f"loading base {args.base}/{args.subfolder} on {device} ...")
-    tokenizer = AutoTokenizer.from_pretrained(args.base, subfolder=args.subfolder or "", trust_remote_code=True)
-    model = load_v3_turbo_checkpoint(args.base, subfolder=args.subfolder or None, device=device, dtype=torch.float32)
+
+    precision_spec = resolve_precision(args.precision, args.device)
+    device = torch.device(precision_spec.device_type)
+    hub_revision = None if Path(args.base).is_dir() else args.base_revision
+    print(f"loading base {args.base}/{args.subfolder} (rev={hub_revision or 'local'}) on {device} (merge=fp32, export={precision_spec.mode}) ...")
+    tok_kwargs = {"subfolder": args.subfolder or "", "trust_remote_code": True}
+    if hub_revision is not None:
+        tok_kwargs["revision"] = hub_revision
+    tokenizer = AutoTokenizer.from_pretrained(args.base, **tok_kwargs)
+    # Always merge in FP32 to avoid precision loss before exporting in target dtype.
+    model = load_v3_turbo_checkpoint(
+        args.base,
+        subfolder=args.subfolder or None,
+        device=device,
+        dtype=torch.float32,
+        revision=hub_revision,
+    )
     peft_model = load_adapter(model, safe_path(args.adapter))
     merged = merge_lora_into(peft_model)
-    out = export_merged(merged, tokenizer, args.base, safe_path(args.out), subfolder=args.subfolder)
-    print(f"merged model written to {out}")
+    out = export_merged(
+        merged,
+        tokenizer,
+        args.base,
+        safe_path(args.out),
+        subfolder=args.subfolder,
+        dtype=precision_spec.export_dtype,
+    )
+    print(f"merged model written to {out} (export_dtype={precision_spec.export_dtype})")
 
     if args.push_to_hub:
         from huggingface_hub import HfApi
         api = HfApi()
         api.create_repo(args.push_to_hub, repo_type="model", private=args.private, exist_ok=True)
-        api.upload_folder(repo_id=args.push_to_hub, folder_path=str(out), repo_type="model",
-                          commit_message="VieNeu-TTS v3 Turbo LoRA fine-tune (merged)")
+        api.upload_folder(
+            repo_id=args.push_to_hub,
+            folder_path=str(out),
+            repo_type="model",
+            commit_message="VieNeu-TTS v3 Turbo LoRA fine-tune (merged)",
+        )
         print(f"pushed to https://huggingface.co/{args.push_to_hub}")
 
 

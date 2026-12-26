@@ -28,7 +28,7 @@ import numpy as np
 import torch
 _STREAM_LEADIN_FRAMES = 4
 from .configuration_v3_turbo import VieNeuV3TurboConfig
-from .hub_load_v3_turbo import load_v3_turbo_checkpoint
+from .hub_load_v3_turbo import _cuda_native_bf16_supported, load_v3_turbo_checkpoint
 from .modeling_v3_turbo import VieNeuV3TurboForTTS, _sample_token
 from .rep_history import DEFAULT_REP_WINDOW, RepetitionHistory
 from vieneu_utils.core_utils import (BABBLE_MAX_RETRIES, CODEC_SAMPLES_PER_FRAME, babble_suspect,
@@ -443,8 +443,26 @@ class VieNeuTTSv3Turbo:
         return torch.device(device)
 
     def _resolve_dtype(self, dtype: str) -> torch.dtype:
-        if dtype == 'auto':
+        key = str(dtype).strip().lower()
+        if key == 'auto':
             if self.device.type == 'cuda':
-                return torch.bfloat16 if torch.cuda.is_bf16_supported() else torch.float16
+                return torch.bfloat16 if _cuda_native_bf16_supported(self.device) else torch.float16
             return torch.float32
-        return {'float32': torch.float32, 'float16': torch.float16, 'bfloat16': torch.bfloat16}[dtype]
+        mapping = {
+            'float32': torch.float32, 'fp32': torch.float32,
+            'float16': torch.float16, 'fp16': torch.float16,
+            'bfloat16': torch.bfloat16, 'bf16': torch.bfloat16,
+        }
+        if key not in mapping:
+            raise ValueError(f"Unsupported dtype {dtype!r}; expected one of auto, fp16/float16, bf16/bfloat16, fp32/float32.")
+        resolved = mapping[key]
+        if resolved == torch.bfloat16 and self.device.type == 'cuda' and not _cuda_native_bf16_supported(self.device):
+            raise ValueError(
+                "Requested dtype 'bfloat16' on a CUDA GPU without native BF16 support "
+                "(compute capability < 8.0, e.g. Colab T4). Refusing silent fallback; use dtype='auto' or dtype='float16'."
+            )
+        if resolved in (torch.float16, torch.bfloat16) and self.device.type == 'cpu':
+            raise ValueError(
+                f"Requested dtype {dtype!r} on CPU is not supported for v3 Turbo inference; use dtype='float32' or dtype='auto'."
+            )
+        return resolved

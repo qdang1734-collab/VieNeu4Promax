@@ -1,0 +1,62 @@
+# =============================================================================
+# VieNeu 4Promax — Optional Google Colab T4 Dependency List
+# =============================================================================
+# HONESTY NOTICE:
+# - This dependency list was compiled by auditing actual imports across the
+#   VieNeu4Promax repository. It has NOT been executed/verified on a live
+#   Google Colab T4 runtime during local development.
+# - Do NOT blindly overwrite Colab's pre-installed torch/torchaudio/CUDA stack
+#   unless Cell 1–3 show a real missing or incompatible package.
+# - Install ONLY after explicitly setting RUN_PIP_INSTALL = True in the
+#   notebook (Section 3).
+# =============================================================================
+
+# --- Core Fine-tuning & Model Loading (keep Colab's pre-installed torch/CUDA) ---
+# torch>=2.4.0              # Pre-installed on Colab T4; verify CUDA match first
+# torchaudio>=2.4.0         # Optional; pre-installed on Colab (keep matching torch)
+peft>=0.13.0                # REQUIRED for LoRA attach/save/merge (missing from root requirements.txt)
+accelerate>=0.34.0          # Recommended by transformers/peft
+transformers>=4.49.0        # NOTE: root requirements.txt pins 5.17.0; verify compat with Colab torch
+huggingface-hub>=0.26.0     # Model snapshot download (opt-in only)
+safetensors>=0.4.5
+tokenizers>=0.20.0
+pyarrow>=17.0.0
+PyYAML>=6.0
+
+# --- Audio Processing, Pitch/Prosody & Speaker/Codec Encoding ---
+numpy>=1.26.0,<3.0          # Watch numpy 2.x compatibility with librosa/numba on Colab
+scipy>=1.11.0
+soundfile>=0.12.1
+soxr>=0.5.0
+librosa>=0.10.2             # Used by pitch.py (pYIN)
+kaldi-native-fbank>=1.20    # REQUIRED by OnnxSpeakerEncoder (speaker_encoder.onnx)
+onnxruntime>=1.20.0         # CPU ONNX runtime avoids cuDNN conflicts on T4 during encode/speaker verify
+
+# --- Vietnamese G2P Phonemization (CRITICAL for prepare.py & inference.py) ---
+sea-g2p>=0.9.1              # UNVERIFIED locally (not installed in Windows test env); verify on Colab
+
+# --- Notebook-Native Human Review UI (colab_review.py; NO Gradio share=True) ---
+ipywidgets>=8.0.0           # Usually pre-installed on Colab
+matplotlib>=3.8.0           # Pitch & volume plot rendering (fallback SVG exists if missing)
+
+# --- Optional: GPU-Aware ASR (install ONLY if running local Faster Whisper ASR) ---
+# faster-whisper>=1.1.0     # Requires compatible ctranslate2 + CUDA/cuDNN on T4
+# ctranslate2>=4.5.0        # KNOWN RISK: CUDA 12 / cuDNN 9 mismatch can force CPU fallback
+
+# --- Optional: Local-Only Gradio UI (NOT needed on Colab; NEVER use share=True) ---
+# gradio>=5.49.1
+
+# --- Optional External Audio Enhancers (NOT auto-installed; official repos only) ---
+# Demucs (stem/vocal separation): https://github.com/facebookresearch/demucs
+# DeepFilterNet (denoising):      https://github.com/Rikorose/DeepFilterNet
+# SpeechBrain (speaker tools):    https://github.com/speechbrain/speechbrain
+
+# =============================================================================
+# Pinned Models (NOT auto-downloaded; opt-in only in notebook Sections 6, 7, 11)
+# - Base TTS: pnnbao-ump/VieNeu-TTS-v3-Turbo
+#             revision: 61b85e3d937fbbacb387714180e8182823512523
+# - Codec (PyTorch decode): OpenMOSS-Team/MOSS-Audio-Tokenizer-Nano
+#             (local copy in repo assets/codec at rev 6aa02b01e445cc585582cf0ba480bc3ea6c8dd68)
+# - Codec (ONNX encode):    OpenMOSS-Team/MOSS-Audio-Tokenizer-Nano-ONNX
+# - ASR (optional):         Systran/faster-whisper-large-v3
+# =============================================================================

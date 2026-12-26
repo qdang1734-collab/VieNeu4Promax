@@ -154,7 +154,7 @@ class V3TurboVieNeuTTS(BaseVieneuTTS):
         self.babble_retries = max(0, int(babble_retries))
 
         # `precision` chỉ áp cho đường ONNX/CPU (chọn subfolder graph int8 vs fp32).
-        # Đường PyTorch/GPU dùng torch fp32/bf16, không liên quan.
+        # Đường PyTorch/GPU dùng tham số `dtype` (auto -> fp16 trên T4 / bf16 trên GPU hỗ trợ native BF16 / fp32 trên CPU).
         if onnx_subfolder is None:
             onnx_subfolder = {"int8": "onnx_int8", "fp32": "onnx_update"}.get(str(precision).lower(), "onnx_update")
 

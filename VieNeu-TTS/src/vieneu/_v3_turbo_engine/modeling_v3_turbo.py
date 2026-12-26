@@ -45,8 +45,8 @@ class AcousticAttention(nn.Module):
         qkv = self.qkv(x).reshape(B, S, 3, self.num_heads, self.head_dim)
         q, k, v = qkv.unbind(dim=2)
         q, k, v = [t.transpose(1, 2) for t in (q, k, v)]
-        q = self.q_norm(q)
-        k = self.k_norm(k)
+        q = self.q_norm(q).to(v.dtype)
+        k = self.k_norm(k).to(v.dtype)
         attn = torch.nn.functional.scaled_dot_product_attention(q, k, v, is_causal=True)
         attn = attn.transpose(1, 2).reshape(B, S, H)
         return self.o_proj(attn)
@@ -111,12 +111,12 @@ class AcousticDecoder(nn.Module):
             qkv = a.qkv(h).reshape(B, S, 3, a.num_heads, a.head_dim)
             q, k, v = qkv.unbind(dim=2)
             q = q.transpose(1, 2); k = k.transpose(1, 2); v = v.transpose(1, 2)
-            q = a.q_norm(q); k = a.k_norm(k)
+            q = a.q_norm(q).to(v.dtype); k = a.k_norm(k).to(v.dtype)
             if past_k[i] is not None:
                 k = torch.cat([past_k[i], k], dim=2)
                 v = torch.cat([past_v[i], v], dim=2)
             new_k.append(k); new_v.append(v)
-            attn = F.scaled_dot_product_attention(q, k, v, attn_mask=bias)
+            attn = F.scaled_dot_product_attention(q, k, v, attn_mask=bias.to(v.dtype))
             attn = attn.transpose(1, 2).reshape(B, S, H)
             x = x + a.o_proj(attn)
             n2 = layer.norm2(x)
@@ -178,7 +178,7 @@ class VieNeuV3TurboForTTS(PreTrainedModel):
             embeds = embeds + audio_emb
         # Add the speaker anchor (same vector on every row) when cloning a voice.
         if self.xvec_proj is not None and speaker_emb is not None:
-            embeds = embeds + self.xvec_proj(speaker_emb.to(embeds.dtype)).unsqueeze(1)
+            embeds = embeds + self.xvec_proj(speaker_emb.to(embeds.dtype)).unsqueeze(1).to(embeds.dtype)
         return embeds
 
     @torch.no_grad()

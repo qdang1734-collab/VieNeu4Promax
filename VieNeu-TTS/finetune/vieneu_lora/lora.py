@@ -36,6 +36,10 @@ def attach_lora(model, *, r: int = 16, alpha: int = 32, dropout: float = 0.05,
         mod = model.get_submodule(name)
         for p in mod.parameters():
             p.requires_grad_(True)
+    # Keep all trainable LoRA / unfrozen master weights strictly in FP32 for FP16 safety.
+    for p in model.parameters():
+        if p.requires_grad and p.is_floating_point() and p.dtype != torch.float32:
+            p.data = p.data.float()
     peft_model._vieneu_unfreeze = list(unfreeze)
     return peft_model
 
@@ -94,7 +98,7 @@ _TIED = ("text_lm_head.weight", "semantic_backbone.embed_tokens.weight")
 
 
 def export_merged(model, tokenizer, base_repo: str, out_dir: str | Path, *, subfolder: str = "update",
-                  dtype: torch.dtype = torch.bfloat16) -> Path:
+                  dtype: torch.dtype | str = torch.bfloat16) -> Path:
     """Write a merged model in the same layout as the official repo, loadable with
     ``Vieneu(mode="v3turbo", backbone_repo=<out_dir>)`` (PyTorch/GPU backend)::
 
@@ -102,7 +106,19 @@ def export_merged(model, tokenizer, base_repo: str, out_dir: str | Path, *, subf
           config.json, speaker_encoder.onnx, denoiser.onnx     (copied from the base repo)
           <subfolder>/config.json, model.safetensors, tokenizer files
     """
+    import os
+    import uuid
     from safetensors.torch import save_file
+    if isinstance(dtype, str):
+        dtype_map = {
+            "fp16": torch.float16, "float16": torch.float16,
+            "bf16": torch.bfloat16, "bfloat16": torch.bfloat16,
+            "fp32": torch.float32, "float32": torch.float32,
+        }
+        key = dtype.strip().lower()
+        if key not in dtype_map:
+            raise ValueError(f"Unsupported export dtype {dtype!r}")
+        dtype = dtype_map[key]
     out = Path(out_dir)
     sub = out / subfolder if subfolder else out
     sub.mkdir(parents=True, exist_ok=True)
@@ -111,7 +127,17 @@ def export_merged(model, tokenizer, base_repo: str, out_dir: str | Path, *, subf
         if k in _TIED or k.startswith("audio_lm_heads."):
             continue
         sd[k] = v.detach().to("cpu", dtype if v.is_floating_point() else v.dtype).contiguous()
-    save_file(sd, str(sub / "model.safetensors"), metadata={"format": "pt"})
+    tmp_weights = sub / f".tmp-model-{uuid.uuid4().hex[:8]}.safetensors"
+    try:
+        save_file(sd, str(tmp_weights), metadata={"format": "pt"})
+        os.replace(str(tmp_weights), str(sub / "model.safetensors"))
+    except BaseException:
+        try:
+            if tmp_weights.exists():
+                tmp_weights.unlink()
+        except OSError:
+            pass
+        raise
     model.config.save_pretrained(str(sub))
     if tokenizer is not None:
         tokenizer.save_pretrained(str(sub))

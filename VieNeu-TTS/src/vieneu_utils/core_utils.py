@@ -2,7 +2,7 @@ import re
 import os
 import math
 from dataclasses import dataclass
-from typing import List, Tuple, Optional
+from typing import Dict, List, Optional, Sequence, Set, Tuple
 
 import numpy as np
 
@@ -227,6 +227,31 @@ def pause_pad_samples(prev_wav: np.ndarray, next_wav: np.ndarray, sr: int, pause
     return max(0, int(pause_s * sr) - tail - lead)
 
 
+def measure_join_silence(
+    prev_wav: np.ndarray,
+    next_wav: np.ndarray,
+    sr: int,
+    pad_samples: int = 0,
+    thresh_db: float = EDGE_THRESH_DB,
+) -> Dict[str, float]:
+    """Đo khoảng yên lặng trước và sau khi ghép hai chunk để kiểm chứng không bù kép."""
+    prev_arr = np.asarray(prev_wav, dtype=np.float32).reshape(-1)
+    next_arr = np.asarray(next_wav, dtype=np.float32).reshape(-1)
+    lead_prev, tail_prev = edge_silence(prev_arr, sr, thresh_db=thresh_db)
+    if lead_prev == prev_arr.size:
+        tail_prev = prev_arr.size
+    lead_next, _ = edge_silence(next_arr, sr, thresh_db=thresh_db)
+    pad_n = max(0, int(pad_samples))
+    total = tail_prev + pad_n + lead_next
+    return {
+        "prev_tail_silence_s": float(tail_prev / sr),
+        "next_lead_silence_s": float(lead_next / sr),
+        "inserted_pad_s": float(pad_n / sr),
+        "existing_silence_s": float((tail_prev + lead_next) / sr),
+        "total_silence_s": float(total / sr),
+    }
+
+
 def join_audio_chunks(
     chunks: List[np.ndarray],
     sr: int,
@@ -238,11 +263,11 @@ def join_audio_chunks(
 
     ``silence_ps`` (tuỳ chọn, đường v3): ``silence_ps[i]`` là khoảng nghỉ TỐI
     THIỂU (giây) giữa chunk ``i`` và ``i+1`` theo loại ranh giới. Audio từng chunk
-    giữ NGUYÊN (không cắt mép, không fade); :func:`pause_pad_samples` đo im lặng
-    đuôi chunk trước + đầu chunk sau và chỉ chèn zeros cho phần còn thiếu — giọng
-    clone đuôi ngắn được bù cho đủ, preset đuôi dài giữ nhịp tự nhiên. Khi truyền
-    ``silence_ps`` thì ``silence_p``/``crossfade_p`` bị bỏ qua; khe thiếu giá trị
-    nghỉ 0 (nối thẳng).
+    giữ NGUYÊN (không cắt mép, chỉ làm mềm mép ĐÃ yên lặng để bảo toàn phụ âm cuối);
+    :func:`pause_pad_samples` đo im lặng đuôi chunk trước + đầu chunk sau và chỉ chèn
+    zeros cho phần còn thiếu — giọng clone đuôi ngắn được bù cho đủ, preset đuôi dài
+    giữ nhịp tự nhiên. Khi truyền ``silence_ps`` thì ``silence_p``/``crossfade_p`` bị
+    bỏ qua; khe thiếu giá trị nghỉ 0 (nối thẳng).
 
     Không có ``silence_ps`` (đường v1/v2): chèn ``silence_p`` giây zeros, hoặc
     crossfade ``crossfade_p`` giây, hoặc nối thẳng — giữ nguyên như cũ.
@@ -255,8 +280,12 @@ def join_audio_chunks(
             out = np.asarray(wav, dtype=np.float32).copy()
             n = min(int(sr * 0.005), len(out) // 2)
             if n:
-                out[:n] *= np.linspace(0.0, 1.0, n, dtype=np.float32)
-                out[-n:] *= np.linspace(1.0, 0.0, n, dtype=np.float32)
+                # Only soften already-quiet margins so active speech endings /
+                # final consonants are never attenuated or clipped.
+                if float(np.max(np.abs(out[:n]))) < 0.015:
+                    out[:n] *= np.linspace(0.0, 1.0, n, dtype=np.float32)
+                if float(np.max(np.abs(out[-n:]))) < 0.015:
+                    out[-n:] *= np.linspace(1.0, 0.0, n, dtype=np.float32)
             return out
 
         parts: List[np.ndarray] = [soften_edges(chunks[0])]
@@ -357,9 +386,9 @@ def split_into_sentences(text: str) -> List[str]:
     return sentences
 
 
-# ─── Cắt mảnh dài không còn dấu ngắt: ưu tiên từ nối ─────────────────────────
+# ─── Cắt mảnh dài không còn dấu ngắt: ưu tiên từ nối & bảo vệ cụm tên/Anh ───
 _CONN_WORDS = frozenset(
-    "và nhưng hoặc song rồi nên vì nếu khi để do bởi".split()
+    "và nhưng hoặc song rồi nên vì nếu khi để do bởi mà còn rằng thì tuy".split()
 )
 # Cặp hai từ là MỘT từ nối: cắt trước cả cặp. Cặp cũng là luật CHẶN — không cắt
 # lọt vào giữa cặp ("sau | khi") hay ngay sau từ đầu cặp ("cho | đến khi").
@@ -368,12 +397,135 @@ _CONN_PAIRS = frozenset([
     ("đến", "khi"), ("tới", "khi"), ("cho", "nên"), ("cho", "đến"),
     ("bởi", "vì"), ("nếu", "như"), ("tuy", "nhiên"), ("thế", "nhưng"),
     ("vì", "vậy"), ("vì", "thế"), ("do", "đó"), ("sau", "đó"),
+    ("không", "chỉ"), ("mà", "còn"), ("mặc", "dù"), ("ngay", "cả"),
 ])
-_CONN_STRIP = "\"'“”‘’()[]«»…"
+_CONN_STRIP = "\"'“”‘’()[]{}«»….,;:!?"
+_VI_SENTENCE_STARTERS = frozenset(
+    "khi nhưng tuy và nếu vì sau trước trong ở tại một tôi anh chị em ông bà cô chú "
+    "họ chúng cả mọi không chưa đã sẽ đang rồi thế vậy có là còn nên hoặc bởi do để "
+    "cũng vẫn lại chỉ đều hơn nhất thật ôi ủa khoan hãy đừng xin chào cảm vâng được "
+    "bạn người lúc ngày sáng chiều tối đêm hôm nay giờ đây đó kia này ấy với của cho "
+    "từ về lên xuống ra vào qua".split()
+)
+_FOREIGN_HINT_LETTERS = frozenset("fjwzFJWZ")
+_FOREIGN_PATTERNS = re.compile(
+    r"(?:ck|sh|wh|wr|kn|pr|br|cr|dr|fr|gr|pl|bl|cl|fl|gl|sl|sm|sn|sp|st|sw|sk|sc|tw|"
+    r"ll|ss|tt|pp|nn|rr|dd|ff|mm|bb|gg|zz|cc|[bdfklrsvxz]$)",
+    re.IGNORECASE,
+)
+_COMMON_EN_WORDS = frozenset(
+    "anime manga novel light wiki series episode season chapter arc spoiler review "
+    "update video audio podcast channel stream clip mic studio voice model prompt "
+    "token dataset batch checkpoint colab github online offline server client script "
+    "demo beta alpha pro max plus ultra mini nano turbo fan game boss skill level "
+    "rank buff nerf team solo combo ending opening theme soundtrack bgm ost main sub "
+    "dub canon filler isekai fantasy magic knight sword king queen lord hero villain "
+    "world zero part volume vol book story plot twist scene flashback monologue "
+    "dialogue narrator character design art style tone pitch pause chunk speed rate "
+    "gain noise filter clean raw mix master track file link drive cloud backup resume "
+    "export import test check dark full new old".split()
+)
 
 
 def _conn_key(token: str) -> str:
     return token.strip(_CONN_STRIP).lower()
+
+
+def _strip_edge_punct(token: str) -> str:
+    return token.strip(_CONN_STRIP)
+
+
+def _is_capitalized_name_token(token: str) -> bool:
+    core = _strip_edge_punct(token)
+    if not core:
+        return False
+    return core[0].isupper() and any(ch.isalpha() for ch in core)
+
+
+def _is_english_or_foreign_token(token: str) -> bool:
+    """Conservative detector for English/foreign words (avoiding unaccented Vietnamese)."""
+    core = _strip_edge_punct(token)
+    if not core or not core.isascii():
+        return False
+    if not any(ch.isalpha() for ch in core):
+        return False
+    low = core.lower()
+    if low in _COMMON_EN_WORDS:
+        return True
+    if ":" in core and any(ch.isalpha() for ch in core):
+        return True
+    if any(ch in _FOREIGN_HINT_LETTERS for ch in core):
+        return True
+    if len(core) >= 3 and _FOREIGN_PATTERNS.search(core):
+        # Guard common Vietnamese words ending in 'r'/'l' doesn't happen; only 'c'/'g' excluded above.
+        return True
+    return False
+
+
+def _token_has_trailing_break(token: str) -> bool:
+    stripped = token.rstrip("\"'“”‘’)]}»")
+    return bool(stripped) and stripped[-1] in ".,;:!?…—–"
+
+
+def _protected_cut_indices(
+    words: List[str],
+    protected_phrases: Optional[Sequence[str]] = None,
+    protect_names: bool = False,
+) -> Set[int]:
+    """Return cut indices ``j`` (between ``words[j-1]`` and ``words[j]``) that should NOT
+    be split because they fall inside a protected phrase, proper person name, or
+    multi-word English phrase."""
+    blocked: Set[int] = set()
+    n = len(words)
+    if n < 2:
+        return blocked
+
+    norm_words = [_conn_key(w) for w in words]
+
+    if protected_phrases:
+        parsed_phrases = []
+        for phrase in protected_phrases:
+            toks = [_conn_key(t) for t in str(phrase).split() if _conn_key(t)]
+            if len(toks) >= 2:
+                parsed_phrases.append(toks)
+        # Longest phrases first
+        parsed_phrases.sort(key=len, reverse=True)
+        for toks in parsed_phrases:
+            m = len(toks)
+            for i in range(0, n - m + 1):
+                if norm_words[i : i + m] == toks:
+                    for j in range(i + 1, i + m):
+                        blocked.add(j)
+
+    if protect_names:
+        for j in range(1, n):
+            prev_w, cur_w = words[j - 1], words[j]
+            if _token_has_trailing_break(prev_w):
+                continue
+            prev_low = norm_words[j - 1]
+            cur_low = norm_words[j]
+            # Multi-word English phrase (e.g. "Light Novel", "Anime Wiki", "dark fantasy")
+            if _is_english_or_foreign_token(prev_w) and _is_english_or_foreign_token(cur_w):
+                blocked.add(j)
+                continue
+            # Consecutive capitalized proper-name tokens (e.g. "Rudeus Greyrat",
+            # "Mushoku Tensei", "Trạm Dị Giới", "Priscilla Barielle")
+            if (
+                _is_capitalized_name_token(prev_w)
+                and _is_capitalized_name_token(cur_w)
+                and prev_low not in _VI_SENTENCE_STARTERS
+                and cur_low not in _VI_SENTENCE_STARTERS
+            ):
+                blocked.add(j)
+                continue
+            # Honorific + proper name (e.g. "ngài Roswaal", "tiểu thư Priscilla")
+            if (
+                prev_low in ("ngài", "đức", "vua", "nữ", "chúa", "thư", "tước", "hầu", "công", "đại")
+                and _is_capitalized_name_token(cur_w)
+                and (_is_english_or_foreign_token(cur_w) or cur_low not in _VI_SENTENCE_STARTERS)
+            ):
+                blocked.add(j)
+    return blocked
 
 
 # Trần ký tự của chunk là TƯƠNG ĐỐI, không cứng: phần dư sau điểm cắt mà quá
@@ -418,54 +570,77 @@ def _span_len(words: List[str], start: int, end: int) -> int:
     return sum(len(w) for w in words[start:end]) + (end - start - 1)
 
 
-def _balanced_cut(words: List[str], start: int, target: float, max_chars: int, min_left: int) -> int:
+def _balanced_cut(
+    words: List[str],
+    start: int,
+    target: float,
+    max_chars: int,
+    min_left: int,
+    blocked_cuts: Optional[Set[int]] = None,
+) -> int:
     """Chọn ``end`` sao cho ``words[start:end]`` <= ``max_chars`` và dài GẦN
-    ``target`` nhất. Ưu tiên cắt trước từ nối (``_CONN_WORDS``/``_CONN_PAIRS``,
-    mảnh trái >= ``min_left``); không có thì ranh giới từ gần đích nhất, miễn
-    không lọt giữa cặp từ nối và không xẻ đôi một con số. Không còn chỗ hợp lệ
-    (một token khổng lồ, chuỗi cặp chồng lấn) thì cắt sát trần, lùi khỏi cặp."""
-    best_nat = best_plain = None
+    ``target`` nhất. Ưu tiên cắt sau dấu ngắt ý hoặc trước từ nối
+    (``_CONN_WORDS``/``_CONN_PAIRS``, mảnh trái >= ``min_left``); không cắt lọt
+    giữa cụm tên riêng / cụm tiếng Anh / cặp từ nối / con số. Nếu bị kẹt ngay sát
+    trần do một cụm tên dài vượt nhẹ ``max_chars``, tìm điểm cắt ngay TRƯỚC cụm
+    hoặc ngay SAU cụm (trong biên nới nhỏ) để không xẻ đôi tên riêng."""
+    blocked = blocked_cuts or set()
+    best_punct = best_nat = best_plain = None
     end_cap = start + 1
     for j in range(start + 1, len(words)):
         left = _span_len(words, start, j)
         if left > max_chars:
             break
         end_cap = j
+        if j in blocked:
+            continue
         key, prev = _conn_key(words[j]), _conn_key(words[j - 1])
         nxt = _conn_key(words[j + 1]) if j + 1 < len(words) else ""
         d = abs(left - target)
         inside_pair = (prev, key) in _CONN_PAIRS
+        if inside_pair:
+            continue
+        if _token_has_trailing_break(words[j - 1]) and left >= min_left:
+            if best_punct is None or d < best_punct[0]:
+                best_punct = (d, j)
         natural = (key in _CONN_WORDS or (key, nxt) in _CONN_PAIRS) and prev not in _CONN_WORDS
-        if natural and not inside_pair and left >= min_left and (best_nat is None or d < best_nat[0]):
+        if natural and left >= min_left and (best_nat is None or d < best_nat[0]):
             best_nat = (d, j)
-        plain_ok = not inside_pair and not (_is_number_word(words[j - 1]) and _is_number_word(words[j]))
+        plain_ok = not (_is_number_word(words[j - 1]) and _is_number_word(words[j]))
         if plain_ok and (best_plain is None or d < best_plain[0]):
             best_plain = (d, j)
+    if best_punct is not None:
+        return best_punct[1]
     if best_nat is not None:
         return best_nat[1]
     if best_plain is not None:
         return best_plain[1]
+    # All cuts <= max_chars were blocked (e.g. a protected phrase starts at `start`
+    # and extends slightly past `max_chars`): step backward out of a protected span
+    # first, or advance to the end of the protected phrase rather than splitting it.
     end = end_cap
-    while end > start + 1 and (_conn_key(words[end - 1]), _conn_key(words[end])) in _CONN_PAIRS:
+    while end > start + 1 and (
+        end in blocked or (_conn_key(words[end - 1]), _conn_key(words[end])) in _CONN_PAIRS
+    ):
         end -= 1
+    if end == start + 1 and end in blocked:
+        # Protected phrase begins right at `start`; carry the whole phrase together.
+        while end < len(words) and end in blocked:
+            end += 1
     return end
 
 
-def _split_long_part(part: str, max_chars: int) -> List[str]:
+def _split_long_part(
+    part: str,
+    max_chars: int,
+    protected_phrases: Optional[Sequence[str]] = None,
+    protect_names: bool = False,
+) -> List[str]:
     """Cắt một mảnh dài quá ``max_chars`` (không còn dấu ngắt nào để bám) thành
-    các mảnh <= ``max_chars`` theo TỪ, chia ĐỀU: biết trước cần
-    ``k = ceil(len / max_chars)`` mảnh thì mỗi mảnh nhắm ``len / k`` ký tự và
-    cắt ở điểm hợp lệ gần đích nhất (xem :func:`_balanced_cut`). Trước đây là
-    greedy — đổ đầy sát trần rồi phần dư đứng riêng — nên 304 ký tự thành
-    251 + 53, và điểm cắt "gần trần" thường trúng chỗ tệ: từ nối duy nhất bị
-    từ chối vì mảnh trái chưa đủ nửa trần, rồi cắt cưỡng bức xẻ đôi
-    "hai nghìn | không trăm ba mươi mốt".
-
-    Từ nối chỉ được nhận khi mảnh trái >= ``max_chars // 3`` (từng là ``// 2``;
-    một mệnh đề 85 ký tự vẫn là mệnh đề, còn con số bị cắt đôi thì không phải
-    tiếng nói). Phần dư cuối ngắn hơn slack (``_tail_slack``) vẫn gộp vào mảnh
-    trước dù vượt trần (trần tương đối). Token ``<en>...</en>`` luôn nguyên vẹn."""
+    các mảnh ~<= ``max_chars`` theo TỪ, chia ĐỀU và giữ nguyên cụm tên riêng / cụm
+    tiếng Anh khi ``protect_names=True`` hoặc ``protected_phrases`` được truyền."""
     words = _tokenize_keep_en(part)
+    blocked = _protected_cut_indices(words, protected_phrases=protected_phrases, protect_names=protect_names)
     min_left = max_chars // 3
     pieces: List[str] = []
     start = 0
@@ -479,22 +654,63 @@ def _split_long_part(part: str, max_chars: int) -> List[str]:
         full = start + 1
         while full < len(words) and _span_len(words, start, full + 1) <= max_chars:
             full += 1
-        if _fits(_span_len(words, start, full), _span_len(words, full, len(words)), max_chars):
+        if (
+            full not in blocked
+            and _fits(_span_len(words, start, full), _span_len(words, full, len(words)), max_chars)
+        ):
             pieces.append(" ".join(words[start:]))
             break
         n_pieces = -(-rest // max_chars)          # ceil
-        end = _balanced_cut(words, start, rest / n_pieces, max_chars, min_left)
+        end = _balanced_cut(words, start, rest / n_pieces, max_chars, min_left, blocked_cuts=blocked)
+        if end <= start:
+            end = start + 1
         pieces.append(" ".join(words[start:end]))
         start = end
     return pieces
 
 
-def pack_sentences_into_chunks(sentences: List[str], max_chars: int = 256) -> List[str]:
+def _split_minor_clauses(
+    sentence: str,
+    protected_phrases: Optional[Sequence[str]] = None,
+    protect_names: bool = False,
+) -> List[str]:
+    """Split ``sentence`` on minor punctuation (``,;:—–``) without splitting inside
+    protected phrases (e.g. ``Re: Zero``)."""
+    raw_parts = RE_MINOR_PUNCT.split(sentence)
+    if len(raw_parts) <= 1 or not (protected_phrases or protect_names):
+        return raw_parts
+    merged: List[str] = [raw_parts[0]]
+    phrases_lower = [str(p).strip().lower() for p in (protected_phrases or ()) if str(p).strip()]
+    for nxt in raw_parts[1:]:
+        candidate = merged[-1] + " " + nxt
+        # Re-join if splitting broke right inside an explicit protected phrase
+        rejoin = False
+        if phrases_lower:
+            cand_low = candidate.lower()
+            left_low = merged[-1].lower()
+            right_low = nxt.lower()
+            for ph in phrases_lower:
+                if ph in cand_low and ph not in left_low and ph not in right_low:
+                    rejoin = True
+                    break
+        if rejoin:
+            merged[-1] = candidate
+        else:
+            merged.append(nxt)
+    return merged
+
+
+def pack_sentences_into_chunks(
+    sentences: List[str],
+    max_chars: int = 256,
+    protected_phrases: Optional[Sequence[str]] = None,
+    protect_names: bool = False,
+) -> List[str]:
     """Đóng gói các CÂU đã cho thành chunk ~<= ``max_chars`` (greedy, giữ thứ tự).
 
     Câu dài hơn ``max_chars`` mới bị cắt phụ — trước theo dấu ngắt trong câu
-    (``,;:``), sau cùng mới theo từ (ưu tiên cắt trước từ nối, xem
-    :func:`_split_long_part`).
+    (``,;:``), sau cùng mới theo từ (ưu tiên cắt trước từ nối và không xẻ đôi
+    tên riêng / cụm tiếng Anh, xem :func:`_split_long_part`).
 
     Trần là TƯƠNG ĐỐI: câu/mảnh nối thêm ngắn hơn ``_tail_slack(max_chars)`` (15
     ký tự với trần thường) thì vẫn gộp vào chunk đang mở dù vượt trần bấy nhiêu —
@@ -513,7 +729,11 @@ def pack_sentences_into_chunks(sentences: List[str], max_chars: int = 256) -> Li
                 final_chunks.append(buffer)
                 buffer = ""
 
-            sub_parts = RE_MINOR_PUNCT.split(sentence)
+            sub_parts = _split_minor_clauses(
+                sentence,
+                protected_phrases=protected_phrases,
+                protect_names=protect_names,
+            )
             for part in sub_parts:
                 part = part.strip()
                 if not part:
@@ -525,7 +745,12 @@ def pack_sentences_into_chunks(sentences: List[str], max_chars: int = 256) -> Li
                         final_chunks.append(buffer)
                     buffer = part
                     if len(buffer) > max_chars:
-                        pieces = _split_long_part(buffer, max_chars)
+                        pieces = _split_long_part(
+                            buffer,
+                            max_chars,
+                            protected_phrases=protected_phrases,
+                            protect_names=protect_names,
+                        )
                         final_chunks.extend(pieces[:-1])
                         buffer = pieces[-1] if pieces else ""
         else:
@@ -541,7 +766,12 @@ def pack_sentences_into_chunks(sentences: List[str], max_chars: int = 256) -> Li
     return [c.strip() for c in final_chunks if c.strip()]
 
 
-def split_text_into_chunks(text: str, max_chars: int = 256) -> List[str]:
+def split_text_into_chunks(
+    text: str,
+    max_chars: int = 256,
+    protected_phrases: Optional[Sequence[str]] = None,
+    protect_names: bool = False,
+) -> List[str]:
     """Split raw text (chưa phonemize) thành chunks <= max_chars."""
     if not text:
         return []
@@ -551,7 +781,12 @@ def split_text_into_chunks(text: str, max_chars: int = 256) -> List[str]:
         para = para.strip()
         if para:
             final_chunks.extend(
-                pack_sentences_into_chunks(split_into_sentences(para), max_chars)
+                pack_sentences_into_chunks(
+                    split_into_sentences(para),
+                    max_chars,
+                    protected_phrases=protected_phrases,
+                    protect_names=protect_names,
+                )
             )
     return final_chunks
 
@@ -564,8 +799,67 @@ def _classify_gap(chunk: str) -> str:
     return "sentence" if c and c[-1] in ".!?" else "minor"
 
 
+_DIALOGUE_LEAD_RE = re.compile(r'^\s*(?:["“”\'‘’「『«]|[-–—]\s+)')
+
+
+def _looks_like_dialogue_turn(text: str) -> bool:
+    s = (text or "").strip()
+    if not s:
+        return False
+    if _DIALOGUE_LEAD_RE.match(s):
+        return True
+    if any(q in s for q in ('"', '“', '”', '「', '」', '『', '』')):
+        return True
+    return False
+
+
+def classify_gap_detailed(
+    prev_chunk: str,
+    next_chunk: Optional[str] = None,
+    *,
+    is_para: bool = False,
+    blank_lines: int = 0,
+) -> str:
+    """Detailed transition classifier for v5 natural pausing.
+
+    Returns one of:
+      - ``"scene_break"``          (3+ newlines / explicit separator)
+      - ``"speaker_change"``       (paragraph boundary with dialogue speaker turn)
+      - ``"para"``                 (light paragraph / thought transition)
+      - ``"sentence_ellipsis"``    (ends with ``...`` or ``…``)
+      - ``"sentence_question"``    (ends with ``?``)
+      - ``"sentence_exclamation"`` (ends with ``!``)
+      - ``"sentence"``             (ends with ``.``)
+      - ``"minor"``                (clause / comma / semicolon / internal break)
+    """
+    if is_para:
+        if blank_lines >= 2:
+            return "scene_break"
+        prev_dlg = _looks_like_dialogue_turn(prev_chunk)
+        next_dlg = _looks_like_dialogue_turn(next_chunk or "")
+        if prev_dlg or next_dlg:
+            return "speaker_change"
+        return "para"
+
+    c = (prev_chunk or "").rstrip().rstrip("\"'“”‘’)]}»」』")
+    if not c:
+        return "minor"
+    if c.endswith("…") or c.endswith("..."):
+        return "sentence_ellipsis"
+    if c[-1] == "?":
+        return "sentence_question"
+    if c[-1] == "!":
+        return "sentence_exclamation"
+    if c[-1] == ".":
+        return "sentence"
+    return "minor"
+
+
 def split_text_into_chunks_with_gaps(
-    text: str, max_chars: int = 256
+    text: str,
+    max_chars: int = 256,
+    protected_phrases: Optional[Sequence[str]] = None,
+    protect_names: bool = False,
 ) -> Tuple[List[str], List[str]]:
     """Như :func:`split_text_into_chunks` nhưng trả kèm loại ranh giới GIỮA các
     chunk để ghép audio nghỉ dài/ngắn khác nhau.
@@ -586,7 +880,12 @@ def split_text_into_chunks_with_gaps(
         para = para.strip()
         if not para:
             continue
-        para_chunks = split_text_into_chunks(para, max_chars=max_chars)
+        para_chunks = split_text_into_chunks(
+            para,
+            max_chars=max_chars,
+            protected_phrases=protected_phrases,
+            protect_names=protect_names,
+        )
         if not para_chunks:
             continue
         if chunks:                       # ranh giới với đoạn TRƯỚC đó là ngắt đoạn

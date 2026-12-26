@@ -94,12 +94,15 @@ def compute_loss(
         text_labels, audio_labels, batch["speaker_emb"],
     )
     N = text_labels.numel()
-    text_loss = F.cross_entropy(text_logits.float(), text_labels.reshape(N), ignore_index=IGNORE)
-    audio_losses = []
-    for ch, logits in enumerate(audio_logits):
-        audio_losses.append(F.cross_entropy(logits.float(), audio_labels[:, :, ch].reshape(N), ignore_index=IGNORE))
-    audio_loss = torch.stack(audio_losses).mean()
-    loss = (text_loss_weight * text_loss + audio_loss_weight * audio_loss) / (text_loss_weight + audio_loss_weight)
+    dev_type = text_logits.device.type if text_logits.device.type in ("cuda", "cpu") else "cpu"
+    # Keep cross-entropy and loss weighting strictly in FP32 even under FP16/BF16 autocast.
+    with torch.amp.autocast(device_type=dev_type, enabled=False):
+        text_loss = F.cross_entropy(text_logits.float(), text_labels.reshape(N), ignore_index=IGNORE)
+        audio_losses = []
+        for ch, logits in enumerate(audio_logits):
+            audio_losses.append(F.cross_entropy(logits.float(), audio_labels[:, :, ch].reshape(N), ignore_index=IGNORE))
+        audio_loss = torch.stack(audio_losses).mean()
+        loss = (text_loss_weight * text_loss + audio_loss_weight * audio_loss) / (text_loss_weight + audio_loss_weight)
 
     with torch.no_grad():
         lab0 = audio_labels[:, :, 0].reshape(N)
